@@ -13,10 +13,11 @@ import { MailStep, PerfHome, ShowerEntry, TestResult } from './screens'
 import { encodeShowerCode, type ShowerSeed } from './showerCode'
 import { formatShowerTime, SHOWER_SECONDS, showerPlan, showerSeedOf } from './showerTrip'
 import { usePerfT } from './strings'
+import { WoodScreen } from './WoodScreen'
 import '../../src/App.css'
 import './performance.css'
 
-type Stage = 'home' | 'tune' | 'mail' | 'code' | 'shower' | 'showering'
+type Stage = 'home' | 'tune' | 'mail' | 'code' | 'shower' | 'showering' | 'wood'
 
 function withTransition(update: () => void) {
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -25,17 +26,21 @@ function withTransition(update: () => void) {
 }
 
 /**
- * The performance web app: two buttons.
+ * The performance web app: three buttons.
  *
  * Test = the app's tuners → the mail ask → the feeling map with the point
  *   halfway from start to goal, and its shower code. No trip: the shower is
  *   where the sound happens.
  * Shower = type a code, or tap a point on the map → that vibration on the
  *   speaker, one minute unless changed (±10 s).
+ * Wood = the end of the performance: a generative forest where each code
+ *   typed (or a random seed) grows a plant, all growing together, with the
+ *   median of every vibration as one sound that never stops (WoodScreen.tsx).
  *
  * The device is shared by many people, so nothing personal is kept on it:
  * no history, no saved profile (the profile tuners are asked each test). Only
- * the safety acknowledgement and the comfortable level are remembered.
+ * the safety acknowledgement and the comfortable level are remembered, and
+ * the Wood's codes (no answers) so a reload mid-show keeps the forest.
  */
 export default function PerformanceApp() {
   const i18n = useLang()
@@ -80,6 +85,7 @@ export default function PerformanceApp() {
           onSplashDone={endSplash}
           onTest={startTest}
           onShower={() => setStage('shower')}
+          onWood={() => setStage('wood')}
           topBar={
             <header className="home-top">
               <span className="home-meta">
@@ -102,6 +108,10 @@ export default function PerformanceApp() {
         />
       </Aura>
     )
+  }
+
+  if (stage === 'wood') {
+    return <WoodScreen gainDb={firstListen.gainDb} onBack={goHome} />
   }
 
   if (stage === 'tune') {

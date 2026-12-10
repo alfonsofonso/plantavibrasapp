@@ -1,7 +1,7 @@
 # Plantavibras · performance web app
 
 A web app for the shower performance. It reuses the Android app's code, styles and
-assets from `src/` and `public/` without changing them. It has two buttons:
+assets from `src/` and `public/` without changing them. It has three buttons:
 
 - **Test**: the app's tuners → the mail ask (optional, with a consent box) → the
   feeling map with the start, the goal and the point halfway, plus the
@@ -10,6 +10,14 @@ assets from `src/` and `public/` without changing them. It has two buttons:
 - **Shower**: type a code, or tap the feeling map where you want to be (no code
   needed) → that vibration on the speaker. One minute by default; −10 s / +10 s
   change it, from 0:30 to 10:00. The minimum covers the 20-second end fade.
+
+- **Wood**: the end of the performance. An empty ground; type a code bottom right
+  (or tap **Random seed**) and a seed falls and grows that person's plant. All
+  the plants keep growing together; the same code twice grows a sister plant;
+  at most 100. One sound plays the median of every planted vibration and
+  glides as the wood fills, without stopping (the Wood is the exception to the
+  60-minute stop). The wood is kept on the device (codes only) until the tiny
+  reset button top left is held for 1.5 s. Plan: `docs/wood-plan.md`.
 
 The code holds the point **halfway between the test's start and goal**, plus its
 inner weather, landscape and a seed. That is 6 letters (`G4G-GAM`), and a check
@@ -24,7 +32,7 @@ saved profile. Only the email (with consent) leaves the device, never the answer
 
 ```bash
 npm run perf:dev      # http://localhost:5173 (or --port)
-npm run perf:test     # shower code + signup tests
+npm run perf:test     # shower code, signup and wood tests
 npm run perf:build    # → performance/dist (static files, host anywhere over HTTPS)
 ```
 

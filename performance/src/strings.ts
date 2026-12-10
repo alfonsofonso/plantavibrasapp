@@ -7,7 +7,7 @@ import { useLang } from '../../src/i18n/context'
 import type { Lang } from '../../src/i18n/lang'
 
 const en = {
-  home: { menu: 'Main menu', test: 'Test', shower: 'Shower' },
+  home: { menu: 'Main menu', test: 'Test', shower: 'Shower', wood: 'Wood' },
   mail: {
     title: 'Stay in the vibration?',
     body: 'Leave your email and we will send you a link to join the Plantavibras group, for future sessions. Only your email is sent: your answers stay on this device.',
@@ -42,12 +42,26 @@ const en = {
     more: '10 seconds more',
     planned: (time: string, dest: string) => `${time} shower near ${dest}`,
   },
+  wood: {
+    prompt: 'Type a shower code',
+    plant: 'Plant',
+    random: 'Random seed',
+    incomplete: 'The code has six letters.',
+    invalid: 'That code does not look right. Check the letters.',
+    full: (max: number) => `The wood is full: ${max} plants.`,
+    count: (n: number, max: number) => `${n} / ${max}`,
+    back: 'Back to the menu (the wood stays)',
+    reset: 'Hold to clear the wood',
+    mute: 'Mute',
+    soundOn: 'Sound on',
+    noWebgl: 'This device cannot draw the wood (no WebGL).',
+  },
 }
 
 type PerfStrings = typeof en
 
 const es: PerfStrings = {
-  home: { menu: 'Menú principal', test: 'Test', shower: 'Ducha' },
+  home: { menu: 'Menú principal', test: 'Test', shower: 'Ducha', wood: 'Bosque' },
   mail: {
     title: '¿Seguimos vibrando?',
     body: 'Déjanos tu correo y te enviaremos un enlace para unirte al grupo de Plantavibras y saber de las próximas sesiones. Solo se envía tu correo: tus respuestas se quedan en este dispositivo.',
@@ -82,10 +96,24 @@ const es: PerfStrings = {
     more: '10 segundos más',
     planned: (time: string, dest: string) => `Ducha de ${time} cerca de ${dest}`,
   },
+  wood: {
+    prompt: 'Escribe un código de ducha',
+    plant: 'Plantar',
+    random: 'Semilla al azar',
+    incomplete: 'El código tiene seis letras.',
+    invalid: 'Ese código no parece correcto. Revisa las letras.',
+    full: (max: number) => `El bosque está lleno: ${max} plantas.`,
+    count: (n: number, max: number) => `${n} / ${max}`,
+    back: 'Volver al menú (el bosque se queda)',
+    reset: 'Mantén pulsado para vaciar el bosque',
+    mute: 'Silenciar',
+    soundOn: 'Activar el sonido',
+    noWebgl: 'Este dispositivo no puede dibujar el bosque (sin WebGL).',
+  },
 }
 
 const ca: PerfStrings = {
-  home: { menu: 'Menú principal', test: 'Test', shower: 'Dutxa' },
+  home: { menu: 'Menú principal', test: 'Test', shower: 'Dutxa', wood: 'Bosc' },
   mail: {
     title: 'Continuem vibrant?',
     body: "Deixa'ns el teu correu i t'enviarem un enllaç per unir-te al grup de Plantavibras i saber de les properes sessions. Només s'envia el correu: les teves respostes es queden en aquest dispositiu.",
@@ -120,10 +148,24 @@ const ca: PerfStrings = {
     more: '10 segons més',
     planned: (time: string, dest: string) => `Dutxa de ${time} a prop de ${dest}`,
   },
+  wood: {
+    prompt: 'Escriu un codi de dutxa',
+    plant: 'Plantar',
+    random: "Llavor a l'atzar",
+    incomplete: 'El codi té sis lletres.',
+    invalid: 'Aquest codi no sembla correcte. Revisa les lletres.',
+    full: (max: number) => `El bosc és ple: ${max} plantes.`,
+    count: (n: number, max: number) => `${n} / ${max}`,
+    back: 'Tornar al menú (el bosc es queda)',
+    reset: 'Mantén premut per buidar el bosc',
+    mute: 'Silenciar',
+    soundOn: 'Activar el so',
+    noWebgl: 'Aquest dispositiu no pot dibuixar el bosc (sense WebGL).',
+  },
 }
 
 const it: PerfStrings = {
-  home: { menu: 'Menu principale', test: 'Test', shower: 'Doccia' },
+  home: { menu: 'Menu principale', test: 'Test', shower: 'Doccia', wood: 'Bosco' },
   mail: {
     title: 'Restiamo in vibrazione?',
     body: 'Lascia la tua email e ti invieremo un link per entrare nel gruppo Plantavibras e sapere delle prossime sessioni. Inviamo solo la tua email: le tue risposte restano su questo dispositivo.',
@@ -157,6 +199,20 @@ const it: PerfStrings = {
     less: '10 secondi in meno',
     more: '10 secondi in più',
     planned: (time: string, dest: string) => `Doccia di ${time} vicino a ${dest}`,
+  },
+  wood: {
+    prompt: 'Scrivi un codice doccia',
+    plant: 'Pianta',
+    random: 'Seme a caso',
+    incomplete: 'Il codice ha sei lettere.',
+    invalid: 'Questo codice non sembra corretto. Controlla le lettere.',
+    full: (max: number) => `Il bosco è pieno: ${max} piante.`,
+    count: (n: number, max: number) => `${n} / ${max}`,
+    back: 'Torna al menu (il bosco resta)',
+    reset: 'Tieni premuto per svuotare il bosco',
+    mute: 'Silenzia',
+    soundOn: 'Attiva il suono',
+    noWebgl: 'Questo dispositivo non può disegnare il bosco (niente WebGL).',
   },
 }
 
