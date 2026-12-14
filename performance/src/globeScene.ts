@@ -61,6 +61,9 @@ const GLOBE = {
   /** And this far out again before a pin can be entered again. */
   rearmDistance: 1.45,
   enterDegrees: 4,
+  /** Zooming in closer than this leans the view towards the nearest wood within pullDegrees. */
+  pullFrom: 2.6,
+  pullDegrees: 40,
   autoRotate: 0.35,
   /** Seconds of rest after a drag before the globe turns by itself again. */
   idleSeconds: 6,
@@ -368,6 +371,7 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
   }
   let flight: Flight | null = null
   let armed = true
+  let prevDist = Infinity
   let paused = false
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
@@ -403,6 +407,7 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
         flight = null
         controls.enabled = true
         controls.update()
+        prevDist = camera.position.length()
         lastTouch = clock
         then?.()
       }
@@ -413,7 +418,21 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
       controls.rotateSpeed = 0.15 + 0.85 * near
       controls.autoRotateSpeed = GLOBE.autoRotate * (0.1 + 0.9 * near)
       controls.zoomSpeed = 0.5 + 0.6 * near
+      // Zooming in leans towards the nearest wood, so a zoom near a pin
+      // lands in it rather than in empty sea (Lina test, 14 Dec).
+      if (dist < prevDist - 1e-4 && dist < GLOBE.pullFrom) {
+        const wood = pinInView(camera.position.toArray() as Vec3, placed.map((x) => x.pin), GLOBE.pullDegrees)
+        if (wood) {
+          const to = v3(latLonToVec3(wood.lat, wood.lon)).normalize()
+          const from = camera.position.clone().normalize()
+          const k = Math.min(1, ((prevDist - dist) / Math.max(0.02, dist - GLOBE.enterDistance + 0.02)) * 1.1)
+          const q = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(from, to), k)
+          camera.position.copy(from.applyQuaternion(q).multiplyScalar(dist))
+          camera.lookAt(0, 0, 0)
+        }
+      }
       controls.update()
+      prevDist = camera.position.length()
 
       // Close on a pin: go in.
       const camDir = camera.position.toArray() as Vec3
