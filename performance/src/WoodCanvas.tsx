@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Quadrant } from '../../src/checkin/scoring'
+import type { VisualParams } from '../../src/trip/visualMap'
 import type { WoodPlant } from './wood'
 import { createWoodScene, type WoodScene, type WoodScenePlant } from './woodScene'
 
@@ -37,14 +38,25 @@ function drawn(plants: WoodPlant[]): WoodScenePlant[] {
 }
 
 /** Full-bleed 3D wood. One scene for the whole performance; plants are added to it as they are planted. */
-export default function WoodCanvas({ plants, onUnavailable }: { plants: WoodPlant[]; onUnavailable: () => void }) {
+export default function WoodCanvas({
+  plants,
+  look,
+  onUnavailable,
+}: {
+  plants: WoodPlant[]
+  /** Wind, light and particles for the wood's sound (woodLook). */
+  look: VisualParams | null
+  onUnavailable: () => void
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef<WoodScene | null>(null)
   const unavailableRef = useRef(onUnavailable)
   const plantsRef = useRef(plants)
+  const lookRef = useRef(look)
   useEffect(() => {
     unavailableRef.current = onUnavailable
     plantsRef.current = plants
+    lookRef.current = look
   })
 
   useEffect(() => {
@@ -59,6 +71,7 @@ export default function WoodCanvas({ plants, onUnavailable }: { plants: WoodPlan
     }
     sceneRef.current = wood
     wood.setPlants(drawn(plantsRef.current))
+    wood.setLook(lookRef.current)
     const ro = new ResizeObserver(() => wood.resize())
     ro.observe(canvas)
     return () => {
@@ -71,6 +84,10 @@ export default function WoodCanvas({ plants, onUnavailable }: { plants: WoodPlan
   useEffect(() => {
     sceneRef.current?.setPlants(drawn(plants))
   }, [plants])
+
+  useEffect(() => {
+    sceneRef.current?.setLook(look)
+  }, [look])
 
   return <canvas ref={canvasRef} className="wood-canvas" aria-hidden="true" />
 }

@@ -19,7 +19,8 @@ import { buildScapes, visualOptions } from '../../src/scape/personalize'
 import { seedFrom } from '../../src/scape/random'
 import type { GardenForm } from '../../src/trip/garden'
 import { plantForm } from '../../src/trip/plantForm'
-import { visualFromScape } from '../../src/trip/visualMap'
+import { visualFromScape, type VisualParams } from '../../src/trip/visualMap'
+import type { Scape } from '../../src/scape/scape'
 import { decodeShowerCode, encodeShowerCode, normalizeCode, CODE_LENGTH, type ShowerSeed } from './showerCode'
 import { showerCheckIn } from './showerTrip'
 
@@ -29,6 +30,22 @@ export const WOOD_MAX = 100
 export const FALL_SECONDS = 2.5
 /** Seconds from the seed landing to the full plant in flower. */
 export const GROW_SECONDS = 90
+/**
+ * After flowering a plant never stops: it goes on growing, slower and slower
+ * (Doc, 14 Dec 2026). Its size is × (1 + MORE_RATE · ln(1 + t / MORE_SECONDS))
+ * t seconds after flowering: about +20 % in the first minute, ×1.4 after
+ * 5 minutes, ×1.9 after half an hour, ×2.1 after an hour, and never more than
+ * MORE_MAX (reached after about 2½ hours).
+ */
+export const MORE_RATE = 0.3
+export const MORE_SECONDS = 90
+export const MORE_MAX = 2.4
+
+/** How much larger than at flowering a plant is, `afterSeconds` after flowering. The shader in woodScene.ts does the same sum. */
+export function afterGrowth(afterSeconds: number): number {
+  return Math.min(MORE_MAX, 1 + MORE_RATE * Math.log1p(Math.max(0, afterSeconds) / MORE_SECONDS))
+}
+
 /** Average distance between neighbouring plants (as in My forest). */
 export const WOOD_SPACING = 1.1
 /** Where the wood is kept between reloads. */
@@ -193,6 +210,20 @@ export function woodVibration(plants: Pick<WoodPlant, 'point' | 'weather' | 'lan
     landscape: commonest(plants.map((p) => p.landscape)),
     seed: 1,
   }
+}
+
+/** The scape the wood plays for a vibration: the Shower's sound at that point. */
+export function woodScape(v: ShowerSeed): Scape {
+  return buildScapes(showerCheckIn(v), null).b
+}
+
+/**
+ * The wood's wind, light and particles for a vibration: the same picture the
+ * app's Garden shows for that sound (src/wiring/picture.ts), so what you see
+ * is what plays. Null for an empty wood.
+ */
+export function woodLook(v: ShowerSeed | null): VisualParams | null {
+  return v ? visualFromScape(woodScape(v)) : null
 }
 
 /** The saved form: only codes and times. */

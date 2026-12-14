@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { CODE_LENGTH, formatCode, normalizeCode } from './showerCode'
 import { usePerfT } from './strings'
 import { useWoodSound } from './useWoodSound'
-import { emptyWood, loadWood, plantCode, randomCode, saveWood, WOOD_MAX, woodPlants, woodVibration, type PlantError, type Wood } from './wood'
+import { emptyWood, loadWood, plantCode, randomCode, saveWood, WOOD_MAX, woodPlants, woodLook, woodVibration, type PlantError, type Wood } from './wood'
 
 const WoodCanvas = lazy(() => import('./WoodCanvas'))
 
@@ -32,6 +32,9 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
 
   const plants = useMemo(() => woodPlants(wood), [wood])
   const vibration = useMemo(() => woodVibration(plants), [plants])
+  const lookKey = vibration ? `${vibration.point.valence},${vibration.point.arousal},${vibration.weather},${vibration.landscape}` : ''
+  // Only a new median changes the picture, not a new array of the same plants.
+  const look = useMemo(() => woodLook(vibration), [lookKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const sound = useWoodSound(vibration, gainDb)
 
   useEffect(() => saveWood(wood), [wood])
@@ -105,7 +108,7 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
         <p className="wood-nogl pv-small">{p.wood.noWebgl}</p>
       ) : (
         <Suspense fallback={null}>
-          <WoodCanvas plants={plants} onUnavailable={() => setNoGl(true)} />
+          <WoodCanvas plants={plants} look={look} onUnavailable={() => setNoGl(true)} />
         </Suspense>
       )}
 

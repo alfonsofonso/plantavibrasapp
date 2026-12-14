@@ -11,10 +11,15 @@
  *   nothing is rebuilt per frame and 100 plants grow together as cheaply as one.
  * - Growth: the seed falls (FALL_SECONDS), the trunk and branches grow and
  *   the leaves unfurl along them, the tips flower (GROW_SECONDS), and then the
- *   plant goes on growing slowly, a little taller and wider for the rest of the
- *   performance (never more than MORE larger).
- * - Wind, light and pollen as in My forest; stars when the wood is mostly a
- *   night sky. Nothing flashes; a seed lands at most every few hundred ms.
+ *   plant never stops: it goes on growing, slower and slower, taller and wider
+ *   for the rest of the performance (afterGrowth in wood.ts, at most MORE_MAX).
+ * - Wind, light and particles as in the app's Garden, and like there they
+ *   follow the sound (setLook: the wood's median vibration through
+ *   src/wiring/picture.ts): sway and tremble with slow gusts that also push
+ *   the pollen and dim the sun a little; a circling sun, a sky light drifting
+ *   between the wood's colours and a rim light; rain streaks; pollen drifting
+ *   up, and on a night-sky wood stars and fireflies that glow slowly.
+ *   Nothing flashes; a seed lands at most every few hundred ms.
  * - Camera: circles the wood slowly and pulls back smoothly as it widens.
  *   No touch control, so a stray hand never spins the projection.
  * - Battery: at most 30 frames a second, nothing drawn while the page is hidden.
@@ -46,7 +51,8 @@ import {
   UP,
   type Frame,
 } from '../../src/trip/gardenParts'
-import { FALL_SECONDS, GROW_SECONDS } from './wood'
+import type { VisualParams } from '../../src/trip/visualMap'
+import { afterGrowth, FALL_SECONDS, GROW_SECONDS, MORE_MAX, MORE_RATE, MORE_SECONDS } from './wood'
 
 /** One plant, ready to draw (colours already resolved to hex). */
 export interface WoodScenePlant {
@@ -79,6 +85,8 @@ export interface WoodSceneOptions {
 export interface WoodScene {
   /** The wood's plants, in planting order. New ones at the end fall and grow; a shorter list starts over. */
   setPlants(plants: WoodScenePlant[]): void
+  /** Wind, light and particles for the wood's sound (null: the gentle default). Eases there over a few seconds. */
+  setLook(look: VisualParams | null): void
   resize(): void
   dispose(): void
 }
@@ -87,17 +95,21 @@ export interface WoodScene {
 const WOOD = {
   /** Each plant drawn this much larger than in the trip (as My forest). */
   plantScale: 1.8,
-  /** After flowering, plants keep growing up to (1 + more) × their size, … */
-  more: 0.5,
-  /** … approaching it with this time constant (seconds). */
-  moreSeconds: 900,
-  flutter: 0.08,
-  flutterHz: 1.4,
-  lightTurn: 0.02,
+  /** Wood sway per (height)² for the Garden's sway (wood plants are bigger: My forest's 0.012 for the Garden's 0.03). */
+  swayPerGarden: 0.4,
+  /** Gusts: sway up to × (1 + gust), on two slow waves (periods ~33 s and ~90 s, never a flash). */
+  gust: 1.5,
+  gustHz: [0.03, 0.011],
+  /** The sun dims this much at the top of a gust (a passing cloud). */
+  gustShade: 0.15,
+  /** Rain drops per square unit of wood for each Garden drop (My forest: 20 for the Garden's 120), capped. */
+  rainPerGarden: 1 / 6,
+  rainMax: 1500,
+  /** Pollen motes for each Garden mote, capped. */
+  pollenPerGarden: 4.3,
+  pollenMax: 700,
   skyDriftHz: 0.0035,
   barkScale: 1.4,
-  sway: 0.012,
-  swayHz: 0.09,
   orbitHz: 0.006,
   leavesPerPlant: 60,
   leavesPerBranch: 5,
@@ -105,7 +117,6 @@ const WOOD = {
   leafScale: 1.35,
   flowerScale: 1.5,
   camLift: 0.32,
-  pollen: 260,
   stars: 700,
   /** Seeds falling or settling at once, at most (more just wait to be drawn). */
   seedsMax: 128,
@@ -125,6 +136,7 @@ interface Uniforms {
   uGrowSec: { value: number }
   uMore: { value: number }
   uMoreSec: { value: number }
+  uMoreMax: { value: number }
   uTime: { value: number }
   uSway: { value: number }
   uFlutterT: { value: number }
@@ -149,6 +161,7 @@ uniform float uNow;
 uniform float uGrowSec;
 uniform float uMore;
 uniform float uMoreSec;
+uniform float uMoreMax;
 uniform float uTime;
 uniform float uSway;
 uniform float uFlutterT;
@@ -179,7 +192,7 @@ float woodG = woodAge < 0.0 ? 0.0 : woodEase( ( woodProg - aGrow.x ) / max( aGro
   mvPosition = instanceMatrix * mvPosition;
 #endif
 float woodAfter = max( 0.0, woodAge - uGrowSec );
-float woodMore = 1.0 + uMore * ( 1.0 - exp( -woodAfter / uMoreSec ) );
+float woodMore = min( uMoreMax, 1.0 + uMore * log( 1.0 + woodAfter / uMoreSec ) );
 mvPosition.xyz = aRoot + ( mvPosition.xyz - aRoot ) * woodMore;
 float windH = max( mvPosition.y, 0.0 );
 float windP = uTime + dot( mvPosition.xz, vec2( 0.9, 0.6 ) );
@@ -304,12 +317,13 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
   const u: Uniforms = {
     uNow: { value: 0 },
     uGrowSec: { value: options.growSeconds ?? GROW_SECONDS },
-    uMore: { value: WOOD.more },
-    uMoreSec: { value: WOOD.moreSeconds },
+    uMore: { value: MORE_RATE },
+    uMoreSec: { value: MORE_SECONDS },
+    uMoreMax: { value: MORE_MAX },
     uTime: { value: 0 },
-    uSway: { value: WOOD.sway * motion },
+    uSway: { value: 0 },
     uFlutterT: { value: 0 },
-    uFlutter: { value: WOOD.flutter * motion },
+    uFlutter: { value: 0 },
   }
   const barkTex = barkTexture(rng)
   const leafTex = leafTexture()
@@ -371,8 +385,28 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
   scene.add(stars)
   let starsGoal = 0
 
-  // Pollen drifting up through the wood (positions in a unit disc, scaled to the wood).
-  const motes = Math.round(WOOD.pollen * (lowPower ? 0.5 : 1))
+  const particleScale = lowPower ? 0.5 : 1
+
+  // Rain: one line buffer, two points per drop; a drop that reaches the ground starts again at the top, anywhere over the wood.
+  const rainCap = Math.round(WOOD.rainMax * particleScale)
+  const rainPos = new Float32Array(rainCap * 6)
+  const rainX = new Float32Array(rainCap)
+  const rainY = new Float32Array(rainCap)
+  const rainZ = new Float32Array(rainCap)
+  const rainV = new Float32Array(rainCap)
+  for (let i = 0; i < rainCap; i++) rainV[i] = 0.75 + 0.5 * rng()
+  /** Drops below this index have a place; the rest get one, anywhere in the air, when first shown. */
+  let rainPlaced = 0
+  const rainGeo = new THREE.BufferGeometry()
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3).setUsage(THREE.DynamicDrawUsage))
+  rainGeo.setDrawRange(0, 0)
+  const rainMat = new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0, depthWrite: false })
+  const rain = new THREE.LineSegments(rainGeo, rainMat)
+  rain.frustumCulled = false
+  scene.add(rain)
+
+  // Pollen drifting up through the wood (positions in a unit disc, scaled to the wood); fireflies on a night sky.
+  const motes = Math.round(WOOD.pollenMax * particleScale)
   const pollenBase = new Float32Array(motes * 3)
   const pollenPhase = new Float32Array(motes)
   for (let i = 0; i < motes; i++) {
@@ -398,6 +432,25 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
   const pollen = new THREE.Points(pollenGeo, pollenMat)
   pollen.frustumCulled = false
   scene.add(pollen)
+
+  // The sound's picture (gardenScene's START until a sound sets it), and where it is easing to.
+  const DEFAULT_LOOK = {
+    gardenSway: 0.03,
+    gardenSwayHz: 0.08,
+    gardenFlutter: 0.08,
+    gardenFlutterHz: 1.4,
+    gardenRain: 120,
+    gardenRainSpeed: 1.4,
+    gardenRainSlant: 0.15,
+    gardenPollen: 60,
+    gardenPollenDrift: 0.02,
+    gardenLight: 1,
+    gardenLightTurn: 0.02,
+  }
+  type LookKey = keyof typeof DEFAULT_LOOK
+  const look = { ...DEFAULT_LOOK }
+  const lookGoal = { ...DEFAULT_LOOK }
+  const lookKeys = Object.keys(DEFAULT_LOOK) as LookKey[]
 
   // Falling seeds: small glowing spheres, placed each frame.
   const seedMat = new THREE.MeshStandardMaterial({ roughness: 0.4, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.9 })
@@ -585,6 +638,7 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
   let lookY = 0.2
   let time = 0
   let rise = 0
+  let windDrift = 0
   let sunAngle = rng() * Math.PI * 2
   let last = performance.now()
   let acc = 0
@@ -599,17 +653,28 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
     time += dt
     const nowS = (Date.now() - originMs) / 1000
     u.uNow.value = nowS
-    u.uTime.value += dt * motion * WOOD.swayHz * Math.PI * 2
-    u.uFlutterT.value += dt * motion * Math.min(3, WOOD.flutterHz) * Math.PI * 2
-    sunAngle += dt * motion * WOOD.lightTurn
-    orbit += dt * motion * WOOD.orbitHz * Math.PI * 2
-    rise += dt * motion * 0.03
     const k = Math.min(1, dt * 0.25)
+    // The sound's picture eases in over ~8 s (the sound itself glides over 30 s).
+    const kl = Math.min(1, dt / 8)
+    for (const key of lookKeys) look[key] += (lookGoal[key] - look[key]) * kl
+    // Gusts: two slow waves, 0 (calm) … 1 (a gust).
+    const g = 0.5 + 0.3 * Math.sin(time * WOOD.gustHz[0] * Math.PI * 2) + 0.2 * Math.sin(time * WOOD.gustHz[1] * Math.PI * 2 + 1.3)
+    const gust = g * g
+    u.uSway.value = look.gardenSway * WOOD.swayPerGarden * (1 + WOOD.gust * gust) * motion
+    u.uFlutter.value = look.gardenFlutter * (0.7 + 0.6 * gust) * motion
+    u.uTime.value += dt * motion * look.gardenSwayHz * (1 + 0.5 * gust) * Math.PI * 2
+    u.uFlutterT.value += dt * motion * Math.min(3, look.gardenFlutterHz) * Math.PI * 2
+    sunAngle += dt * motion * look.gardenLightTurn
+    orbit += dt * motion * WOOD.orbitHz * Math.PI * 2
+    rise += dt * motion * look.gardenPollenDrift * 1.5
+    windDrift += dt * motion * 0.05 * (0.3 + gust)
 
     // The wood widens as plants arrive; everything that depends on its size eases there.
     const goalRadius = placed.length > 0 ? Math.sqrt(placed.length + 0.35) * 1.1 : 0.6
     radius += (goalRadius - radius) * k
-    const grownTall = tallest * (1 + WOOD.more)
+    // Plants never stop growing: frame the oldest one's size now (the tallest is never larger).
+    const oldestAfter = placed.length > 0 ? (Date.now() - placed[0].at) / 1000 - FALL_SECONDS - u.uGrowSec.value : 0
+    const grownTall = tallest * afterGrowth(oldestAfter)
     const height = Math.max(0.6, grownTall * 1.3)
     ground.scale.setScalar(radius + 0.8)
     fog.density = 0.6 / Math.max(4, radius * 2.4)
@@ -646,14 +711,58 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
     seedMesh.instanceMatrix.needsUpdate = true
     if (seedMesh.instanceColor) seedMesh.instanceColor.needsUpdate = true
 
-    // Pollen through the wood, only once there is a wood.
-    pollenMat.opacity += ((placed.length > 0 ? 0.5 : 0) - pollenMat.opacity) * k
-    for (let i = 0; i < motes; i++) {
+    const night = starsGoal > 0
+    const airRadius = radius + 0.5
+
+    // Rain through the wood, from the sound's rain (none on a night sky, none before the first seed).
+    const drops = placed.length === 0 || night ? 0 : Math.min(rainCap, Math.round(Math.PI * airRadius * airRadius * look.gardenRain * WOOD.rainPerGarden * particleScale))
+    rainMat.opacity += ((drops > 0 ? 0.28 : 0) - rainMat.opacity) * k
+    if (drops > 0 || rainMat.opacity > 0.01) {
+      // While the rain fades out, the drops already falling keep falling.
+      const shown = drops > 0 ? drops : rainGeo.drawRange.count / 2
+      const fall = look.gardenRainSpeed * motion * dt
+      const slant = Math.tan(look.gardenRainSlant * (1 + 0.5 * gust))
+      const len = 0.04 + 0.03 * look.gardenRainSpeed
+      const top = height + 0.5
+      for (let i = 0; i < shown; i++) {
+        const fresh = i >= rainPlaced
+        rainY[i] -= fall * rainV[i]
+        rainX[i] += fall * rainV[i] * slant
+        if (fresh || rainY[i] < 0) {
+          const a = rng() * Math.PI * 2
+          const r = Math.sqrt(rng()) * airRadius
+          rainY[i] = fresh ? rng() * top : top
+          rainX[i] = Math.cos(a) * r - slant * (top - rainY[i])
+          rainZ[i] = Math.sin(a) * r
+        }
+        const o = i * 6
+        rainPos[o] = rainX[i]
+        rainPos[o + 1] = rainY[i]
+        rainPos[o + 2] = rainZ[i]
+        rainPos[o + 3] = rainX[i] - slant * len
+        rainPos[o + 4] = rainY[i] + len
+        rainPos[o + 5] = rainZ[i]
+      }
+      rainPlaced = Math.max(rainPlaced, shown)
+      rainGeo.setDrawRange(0, shown * 2)
+      ;(rainGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true
+    }
+    rainMat.color.copy(ink)
+
+    // Pollen through the wood, only once there is a wood; pushed along by the gusts. Fireflies on a night sky.
+    const shownMotes = Math.min(motes, Math.round(look.gardenPollen * WOOD.pollenPerGarden * particleScale))
+    pollenGeo.setDrawRange(0, shownMotes)
+    const glow = night ? 0.55 + 0.35 * (0.5 + 0.5 * Math.sin(time * 0.6)) : 0.5 // fireflies: a slow glow, ~0.1 Hz
+    pollenMat.opacity += ((placed.length > 0 ? glow : 0) - pollenMat.opacity) * Math.max(k, night ? 0.5 : 0)
+    pollenMat.size += ((night ? 0.05 : 0.03) - pollenMat.size) * k
+    for (let i = 0; i < shownMotes; i++) {
       const o = i * 3
       const ph = pollenPhase[i]
-      pollenPos[o] = pollenBase[o] * (radius + 0.5) + 0.08 * Math.sin(time * 0.3 + ph)
+      let bx = pollenBase[o] + windDrift * (0.7 + 0.3 * Math.sin(ph))
+      bx = ((((bx + 1) % 2) + 2) % 2) - 1
+      pollenPos[o] = bx * airRadius + 0.08 * Math.sin(time * 0.3 + ph)
       pollenPos[o + 1] = ((pollenBase[o + 1] + rise * (0.6 + 0.4 * Math.sin(ph)) / height) % 1) * height
-      pollenPos[o + 2] = pollenBase[o + 2] * (radius + 0.5) + 0.08 * Math.cos(time * 0.27 + ph * 1.3)
+      pollenPos[o + 2] = pollenBase[o + 2] * airRadius + 0.08 * Math.cos(time * 0.27 + ph * 1.3)
     }
     ;(pollenGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true
     starMat.opacity += (starsGoal - starMat.opacity) * k
@@ -661,15 +770,17 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
     // Light: a circling sun; the sky drifts between the wood's start and destination colours.
     skyFrom.lerp(skyFromGoal, k)
     skyTo.lerp(skyToGoal, k)
-    pollenMat.color.copy(skyTo).lerp(ink, 0.5)
+    if (night) pollenMat.color.copy(skyTo)
+    else pollenMat.color.copy(skyTo).lerp(ink, 0.5)
     tint.copy(skyFrom).lerp(skyTo, 0.5 + 0.5 * Math.sin(time * WOOD.skyDriftHz * Math.PI * 2))
     hemi.color.copy(ink).lerp(tint, 0.35)
-    hemi.intensity = 1.6
+    const light = look.gardenLight
+    hemi.intensity = 1.6 * light
     sun.color.copy(ink).lerp(tint, 0.2)
-    sun.intensity = 1.3
+    sun.intensity = 1.3 * light * (1 - WOOD.gustShade * gust)
     sun.position.set(Math.cos(sunAngle) * 6, 6 + Math.sin(sunAngle * 0.7), Math.sin(sunAngle) * 6)
     rim.color.copy(skyTo).lerp(ink, 0.3)
-    rim.intensity = 0.9
+    rim.intensity = 0.9 * light
     rim.position.set(-Math.cos(orbit) * 6, tallest + 1.5, -Math.sin(orbit) * 6)
 
     camera.position.set(Math.cos(orbit) * dist, lookY + dist * WOOD.camLift, Math.sin(orbit) * dist)
@@ -692,6 +803,9 @@ export function createWoodScene(canvas: HTMLCanvasElement, options: WoodSceneOpt
 
   const api: WoodScene = {
     setPlants,
+    setLook(v) {
+      for (const key of lookKeys) lookGoal[key] = v ? v[key] : DEFAULT_LOOK[key]
+    },
     resize() {
       const w = canvas.clientWidth || window.innerWidth
       const h = canvas.clientHeight || window.innerHeight

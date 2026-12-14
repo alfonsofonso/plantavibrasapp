@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createSoundEngine, type SoundEngine } from '../../src/audio/engine'
 import { createScapePlayer, type ScapePlayer } from '../../src/audio/layers/scapePlayer'
 import { toneForPoint } from '../../src/audio/tone'
-import { buildScapes } from '../../src/scape/personalize'
 import type { Scape } from '../../src/scape/scape'
 import type { ShowerSeed } from './showerCode'
-import { showerCheckIn } from './showerTrip'
+import { woodScape } from './wood'
 import { restingGlide, retarget, stepGlide, type Glide } from './woodGlide'
 
 const POLL_MS = 250
@@ -19,11 +18,6 @@ export interface WoodSound {
   stop(): void
   toggleMute(): void
   error: string | null
-}
-
-/** The scape the wood plays for a vibration: the Shower's sound at that point. */
-function scapeFor(v: ShowerSeed): Scape {
-  return buildScapes(showerCheckIn(v), null).b
 }
 
 /**
@@ -51,7 +45,7 @@ export function useWoodSound(vibration: ShowerSeed | null, gainDb: number): Wood
     : ''
   useEffect(() => {
     vibrationRef.current = vibration
-    if (vibration && glideRef.current) glideRef.current = retarget(glideRef.current, scapeFor(vibration))
+    if (vibration && glideRef.current) glideRef.current = retarget(glideRef.current, woodScape(vibration))
     // Only the key matters: a new array of the same plants changes nothing.
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -124,7 +118,7 @@ export function useWoodSound(vibration: ShowerSeed | null, gainDb: number): Wood
       if (!playerRef.current) {
         const out = engine.layerOutput()
         if (out) {
-          const scape = scapeFor(v)
+          const scape = woodScape(v)
           glideRef.current = restingGlide(scape)
           playerRef.current = createScapePlayer(out.context, out.node, { a: scape, b: scape }, { seed: 1, speaker: true })
           playerRef.current.update(0)

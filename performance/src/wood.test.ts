@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { mulberry32 } from '../../src/scape/random'
 import { decodeShowerCode, encodeShowerCode } from './showerCode'
 import {
+  afterGrowth,
   emptyWood,
+  MORE_MAX,
   FALL_SECONDS,
   GROW_SECONDS,
   loadWood,
@@ -12,6 +14,7 @@ import {
   randomCode,
   saveWood,
   serializeWood,
+  woodLook,
   WOOD_MAX,
   WOOD_SPACING,
   WOOD_STORAGE_KEY,
@@ -160,5 +163,41 @@ describe('keeping the wood', () => {
     expect(parseWood(JSON.stringify({ entries: [{ code: good, at: 1 }, { code: 'XXXXXX', at: 2 }, { code: good }] }))).toEqual({
       entries: [{ code: good, at: 1 }],
     })
+  })
+})
+
+describe('growing on after flowering', () => {
+  it('starts where flowering ended and never stops, only slows', () => {
+    expect(afterGrowth(0)).toBe(1)
+    expect(afterGrowth(-5)).toBe(1)
+    const at = [60, 300, 1800, 3600, 7200].map(afterGrowth)
+    for (let i = 1; i < at.length; i++) expect(at[i]).toBeGreaterThan(at[i - 1])
+    // Slower and slower: each later minute adds less than the one before.
+    expect(afterGrowth(120) - afterGrowth(60)).toBeLessThan(afterGrowth(60) - afterGrowth(0))
+    expect(afterGrowth(3660) - afterGrowth(3600)).toBeLessThan(afterGrowth(660) - afterGrowth(600))
+    expect(afterGrowth(3660) - afterGrowth(3600)).toBeGreaterThan(0)
+  })
+
+  it('stays in proportion over a long show', () => {
+    expect(afterGrowth(60)).toBeCloseTo(1.15, 1)
+    expect(afterGrowth(3600)).toBeGreaterThan(2)
+    expect(afterGrowth(3600)).toBeLessThan(2.2)
+    expect(afterGrowth(1e7)).toBe(MORE_MAX)
+  })
+})
+
+describe('the picture', () => {
+  it('has no wind or rain for an empty wood, and follows the sound once there is one', () => {
+    expect(woodLook(null)).toBeNull()
+    const calm = woodLook({ point: { valence: 0.5, arousal: -0.6 }, weather: 'clear', landscape: 'forest', seed: 1 })
+    const wild = woodLook({ point: { valence: -0.5, arousal: 0.8 }, weather: 'storm', landscape: 'forest', seed: 1 })
+    expect(calm).not.toBeNull()
+    expect(wild).not.toBeNull()
+    for (const v of [calm!, wild!]) {
+      expect(v.gardenFlutterHz).toBeLessThanOrEqual(3)
+      expect(v.gardenRain).toBeGreaterThanOrEqual(0)
+      expect(v.gardenLight).toBeGreaterThan(0)
+    }
+    expect(calm).not.toEqual(wild)
   })
 })
