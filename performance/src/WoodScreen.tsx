@@ -8,8 +8,8 @@ const WoodCanvas = lazy(() => import('./WoodCanvas'))
 
 /** Never more than ~3 new seeds a second (the visuals' event limit). */
 const MIN_PLANT_GAP_MS = 350
-/** Hold the reset button this long to clear the wood. */
-const RESET_HOLD_MS = 1500
+/** The reset question goes away by itself after this long. */
+const RESET_ASK_MS = 5000
 
 /**
  * The Wood: a full-screen generative forest for the end of the performance.
@@ -17,7 +17,7 @@ const RESET_HOLD_MS = 1500
  * drops a seed that grows that person's plant, and all the plants keep
  * growing together. The sound is the median of every planted vibration,
  * gliding as the wood fills, and it never stops by itself. The wood is kept
- * on this device (codes only) until the small reset button top left is held.
+ * on this device (codes only) until the small Reset button top left is pressed and confirmed.
  */
 export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => void }) {
   const p = usePerfT()
@@ -25,9 +25,9 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
   const [raw, setRaw] = useState('')
   const [problem, setProblem] = useState<PlantError | null>(null)
   const [noGl, setNoGl] = useState(false)
-  const [holding, setHolding] = useState(false)
+  const [asking, setAsking] = useState(false)
   const lastPlant = useRef(0)
-  const holdTimer = useRef<number | null>(null)
+  const askTimer = useRef<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const plants = useMemo(() => woodPlants(wood), [wood])
@@ -39,7 +39,7 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
 
   useEffect(() => saveWood(wood), [wood])
   useEffect(() => () => {
-    if (holdTimer.current) window.clearTimeout(holdTimer.current)
+    if (askTimer.current) window.clearTimeout(askTimer.current)
   }, [])
   // Esc goes back to the menu (the wood stays saved).
   useEffect(() => {
@@ -75,22 +75,26 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
     inputRef.current?.focus()
   }
 
-  function startHold() {
-    setHolding(true)
-    holdTimer.current = window.setTimeout(() => {
-      setHolding(false)
-      setWood(emptyWood())
-      sound.stop()
-      setProblem(null)
-      setRaw('')
-      inputRef.current?.focus()
-    }, RESET_HOLD_MS)
+  function stopAsking() {
+    setAsking(false)
+    if (askTimer.current) window.clearTimeout(askTimer.current)
+    askTimer.current = null
   }
 
-  function endHold() {
-    setHolding(false)
-    if (holdTimer.current) window.clearTimeout(holdTimer.current)
-    holdTimer.current = null
+  /** Reset asks first ("Clear the wood?"), so a stray click never empties the wood. */
+  function askReset() {
+    stopAsking()
+    setAsking(true)
+    askTimer.current = window.setTimeout(stopAsking, RESET_ASK_MS)
+  }
+
+  function reset() {
+    stopAsking()
+    setWood(emptyWood())
+    sound.stop()
+    setProblem(null)
+    setRaw('')
+    inputRef.current?.focus()
   }
 
   const message =
@@ -116,20 +120,21 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
         <button type="button" className="wood-tiny" onClick={onBack} aria-label={p.wood.back} title={p.wood.back}>
           ←
         </button>
-        <button
-          type="button"
-          className={`wood-tiny wood-reset${holding ? ' is-holding' : ''}`}
-          onPointerDown={startHold}
-          onPointerUp={endHold}
-          onPointerLeave={endHold}
-          onPointerCancel={endHold}
-          onContextMenu={(e) => e.preventDefault()}
-          aria-label={p.wood.reset}
-          title={p.wood.reset}
-          style={{ ['--hold-ms' as string]: `${RESET_HOLD_MS}ms` }}
-        >
-          ↺
-        </button>
+        {asking ? (
+          <span className="wood-ask" role="group" aria-label={p.wood.resetAsk}>
+            <span className="wood-ask-q">{p.wood.resetAsk}</span>
+            <button type="button" className="wood-pill wood-pill-yes" onClick={reset}>
+              {p.wood.resetYes}
+            </button>
+            <button type="button" className="wood-pill" onClick={stopAsking} autoFocus>
+              {p.wood.resetNo}
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="wood-pill" onClick={askReset} disabled={plants.length === 0}>
+            ↺ {p.wood.reset}
+          </button>
+        )}
         {vibration && (
           <button
             type="button"

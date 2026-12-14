@@ -64,7 +64,7 @@ No React, no Three.js, tested in Node like `showerCode.ts`.
 ### 4.3 Screen: `WoodScreen` in `performance/src/screens.tsx`, stage `'wood'` in `PerformanceApp.tsx`
 
 - Full-screen canvas, code box fixed bottom right, keyboard focus always returns to it (a hardware keyboard can plant codes without touching anything else).
-- **Very small reset button, top left**: hold it about 2 s (or tap, then confirm) so a stray touch never clears the show. Reset empties the ground, clears the saved wood, and fades the sound back to its starting point.
+- **Very small reset button, top left**: labelled Reset; it asks "Clear the wood?" with Yes / No (Doc, 14 Dec: the first, hold-only icon was too hard to find), so a stray touch never clears the show. Reset empties the ground, clears the saved wood, and fades the sound back to its starting point.
 - Leaving the Wood (Esc, back to home) keeps the wood saved; coming back restores it, with every plant at its true growth stage.
 - Optional fullscreen toggle and hidden cursor for projection.
 - New strings (en/es/ca/it): button label, input placeholder, "code not valid", "wood full", reset confirm, counter if wanted (7.2).

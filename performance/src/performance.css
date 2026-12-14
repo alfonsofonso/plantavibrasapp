@@ -163,17 +163,43 @@
   outline-offset: 2px;
 }
 
-.wood-reset {
-  background-image: linear-gradient(var(--lime), var(--lime));
-  background-repeat: no-repeat;
-  background-position: bottom;
-  background-size: 100% 0%;
+.wood-pill {
+  height: 28px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(3, 34, 1, 0.55);
+  color: var(--ink);
+  font: var(--text-small);
+  line-height: 1;
+  opacity: 0.8;
+  cursor: pointer;
+  transition: opacity 200ms ease;
 }
-.wood-reset.is-holding {
+.wood-pill:hover,
+.wood-pill:focus-visible {
   opacity: 1;
-  background-size: 100% 100%;
-  color: var(--bg, #032201);
-  transition: background-size var(--hold-ms, 1500ms) linear, opacity 200ms ease;
+}
+.wood-pill:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+.wood-pill:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wood-pill-yes {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.wood-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.wood-ask-q {
+  color: var(--ink);
+  font: var(--text-small);
 }
 
 .wood-entry {
