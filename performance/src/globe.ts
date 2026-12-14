@@ -74,6 +74,9 @@ export function landDots(count: number): Vec3[] {
   return dots
 }
 
+/** Places marked on the globe with a vivid green dot, no wood (yet). Doc, 14 Dec 2026: the Salento peninsula. */
+export const MARKS: { name: string; lat: number; lon: number }[] = [{ name: 'Salento', lat: 40.15, lon: 18.2 }]
+
 /** One wood on the globe. */
 export interface GlobePin {
   /** From the file name, stable: `bosc-plantamonica-2026-12-11-2015`. */

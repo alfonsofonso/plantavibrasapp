@@ -12,7 +12,7 @@
 
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { landDots, latLonToVec3, pinInView, type GlobePin, type Vec3 } from './globe'
+import { landDots, latLonToVec3, MARKS, pinInView, type GlobePin, type Vec3 } from './globe'
 import { createGlobeSky, lissOrbits, orbitParticles, type OrbitStyle, type Sky } from './globeSky'
 
 export interface GlobeSceneOptions {
@@ -264,6 +264,20 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
   const ringGeo = keep(new THREE.RingGeometry(0.85, 1, 48))
   const stemGeo = keep(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]))
 
+  // Marked places (MARKS): a vivid green dot with a soft halo that breathes over 6 s.
+  const VIVID = 0x2bff4f
+  const markMat = keep(new THREE.SpriteMaterial({ map: dotTex, color: VIVID, transparent: true, depthWrite: false }))
+  const markHaloMat = keep(new THREE.SpriteMaterial({ map: dotTex, color: VIVID, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }))
+  const marks = MARKS.map((m) => {
+    const core = new THREE.Sprite(markMat)
+    const halo = new THREE.Sprite(markHaloMat)
+    const at = v3(latLonToVec3(m.lat, m.lon, 1.004))
+    core.position.copy(at)
+    halo.position.copy(at)
+    globe.add(core, halo)
+    return { core, halo }
+  })
+
   function clearPins() {
     for (const p of placed) {
       globe.remove(p.group)
@@ -464,6 +478,12 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
 
     // Pins keep a steady size on screen-ish: smaller as we come near.
     const pinScale = Math.max(0.0012, Math.min(0.03, (dist - 1) * 0.012))
+    const markScale = Math.max(0.0015, Math.min(0.026, (dist - 1) * 0.0095))
+    for (const m of marks) {
+      m.core.scale.setScalar(markScale)
+      m.halo.scale.setScalar(markScale * 3.2)
+    }
+    markHaloMat.opacity = 0.3 + 0.2 * Math.sin((clock * Math.PI * 2) / 6)
     for (const p of placed) {
       const stemLen = Math.max(0.004, Math.min(GLOBE.pinHeight, (dist - 1) * 0.03))
       p.group.children[0].scale.set(1, stemLen, 1)
