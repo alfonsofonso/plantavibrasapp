@@ -266,3 +266,169 @@
   text-align: right;
   color: var(--ink-muted);
 }
+
+/* The globe of woods: the Earth in lime dots on the forest, an olive aura above. */
+.globe {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(79, 79, 3, 0.55), transparent 60%),
+    radial-gradient(90% 70% at 50% 110%, rgba(80, 128, 142, 0.18), transparent 65%),
+    var(--ground, #032201);
+}
+
+.globe-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 700ms ease;
+}
+.globe-canvas:active {
+  cursor: grabbing;
+}
+.globe.is-in-wood .globe-canvas,
+.globe.is-in-wood .globe-labels,
+.globe.is-in-wood .globe-top,
+.globe.is-in-wood .globe-list {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.globe-top {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  z-index: 2;
+  transition: opacity 500ms ease;
+}
+.globe-title {
+  margin: 0;
+  font: var(--text-heading);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lime);
+  text-shadow: var(--offset-ink);
+}
+.globe-hint {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.globe-list {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: calc(100vw - 2 * var(--space-3));
+  z-index: 2;
+  transition: opacity 500ms ease;
+}
+
+.globe-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 500ms ease;
+}
+.globe-pin-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0 0 0 14px;
+  border: 0;
+  background: none;
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--lime);
+  text-shadow: 2px 2px 0 #000;
+  white-space: nowrap;
+  opacity: 0;
+  cursor: pointer;
+  translate: 0 -50%;
+  transition: opacity 300ms ease;
+}
+.globe-pin-label:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+.globe-pin-count {
+  color: var(--ink-muted);
+  font-weight: 400;
+  text-shadow: none;
+}
+
+/* A wood opened from the globe: fades in over the globe. */
+.globe-wood {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--ground, #032201);
+  animation: globe-wood-in 900ms ease both;
+}
+@keyframes globe-wood-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-wood {
+    animation-duration: 200ms;
+  }
+}
+.globe-wood-top {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  z-index: 2;
+}
+.globe-wood-name {
+  margin: 0;
+  font: var(--text-title);
+  text-transform: uppercase;
+  color: var(--lime);
+  text-shadow: var(--offset-ink);
+}
+.globe-wood-meta {
+  margin: 0;
+  color: var(--ink);
+  opacity: 0.8;
+  text-shadow: 1px 1px 0 #000, 0 0 8px #032201;
+}
+.globe-wood-actions {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  z-index: 2;
+}
+.globe-wood-hint {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-4);
+  margin: 0;
+  color: var(--ink);
+  opacity: 0.6;
+  text-shadow: 1px 1px 0 #000, 0 0 8px #032201;
+  z-index: 2;
+}

@@ -7,7 +7,7 @@ import { useLang } from '../../src/i18n/context'
 import type { Lang } from '../../src/i18n/lang'
 
 const en = {
-  home: { menu: 'Main menu', test: 'Test', shower: 'Shower', wood: 'Wood' },
+  home: { menu: 'Main menu', test: 'Test', shower: 'Shower', wood: 'Wood', globe: 'Globe' },
   mail: {
     title: 'Stay in the vibration?',
     body: 'Leave your email and we will send you a link to join the Plantavibras group, for future sessions. Only your email is sent: your answers stay on this device.',
@@ -42,6 +42,21 @@ const en = {
     more: '10 seconds more',
     planned: (time: string, dest: string) => `${time} shower near ${dest}`,
   },
+  globe: {
+    title: 'Woods of the world',
+    hint: 'Drag to turn · zoom in on a wood to enter',
+    back: 'Back to the menu',
+    toGlobe: 'Back to the globe',
+    plants: (n: number) => `${n} plants`,
+    replay: 'Replay',
+    replaying: (n: number) => `${n} seeds still to fall`,
+    zoomOut: 'Zoom out to return to the globe',
+    none: 'No saved woods yet.',
+    noWebgl: 'This device cannot draw the globe (no WebGL).',
+    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    mute: 'Sound off',
+    soundOn: 'Sound on',
+  },
   wood: {
     prompt: 'Type a shower code',
     plant: 'Plant',
@@ -75,7 +90,7 @@ const en = {
 type PerfStrings = typeof en
 
 const es: PerfStrings = {
-  home: { menu: 'Menú principal', test: 'Test', shower: 'Ducha', wood: 'Bosque' },
+  home: { menu: 'Menú principal', test: 'Test', shower: 'Ducha', wood: 'Bosque', globe: 'Globo' },
   mail: {
     title: '¿Seguimos vibrando?',
     body: 'Déjanos tu correo y te enviaremos un enlace para unirte al grupo de Plantavibras y saber de las próximas sesiones. Solo se envía tu correo: tus respuestas se quedan en este dispositivo.',
@@ -110,6 +125,21 @@ const es: PerfStrings = {
     more: '10 segundos más',
     planned: (time: string, dest: string) => `Ducha de ${time} cerca de ${dest}`,
   },
+  globe: {
+    title: 'Bosques del mundo',
+    hint: 'Arrastra para girar · acércate a un bosque para entrar',
+    back: 'Volver al menú',
+    toGlobe: 'Volver al globo',
+    plants: (n: number) => `${n} plantas`,
+    replay: 'Repetir',
+    replaying: (n: number) => `${n} semillas por caer`,
+    zoomOut: 'Aléjate para volver al globo',
+    none: 'Aún no hay bosques guardados.',
+    noWebgl: 'Este dispositivo no puede dibujar el globo (sin WebGL).',
+    months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+    mute: 'Silenciar',
+    soundOn: 'Activar sonido',
+  },
   wood: {
     prompt: 'Escribe un código de ducha',
     plant: 'Plantar',
@@ -141,7 +171,7 @@ const es: PerfStrings = {
 }
 
 const ca: PerfStrings = {
-  home: { menu: 'Menú principal', test: 'Test', shower: 'Dutxa', wood: 'Bosc' },
+  home: { menu: 'Menú principal', test: 'Test', shower: 'Dutxa', wood: 'Bosc', globe: 'Globus' },
   mail: {
     title: 'Continuem vibrant?',
     body: "Deixa'ns el teu correu i t'enviarem un enllaç per unir-te al grup de Plantavibras i saber de les properes sessions. Només s'envia el correu: les teves respostes es queden en aquest dispositiu.",
@@ -176,6 +206,21 @@ const ca: PerfStrings = {
     more: '10 segons més',
     planned: (time: string, dest: string) => `Dutxa de ${time} a prop de ${dest}`,
   },
+  globe: {
+    title: 'Boscos del món',
+    hint: 'Arrossega per girar · apropa\'t a un bosc per entrar-hi',
+    back: 'Tornar al menú',
+    toGlobe: 'Tornar al globus',
+    plants: (n: number) => `${n} plantes`,
+    replay: 'Repetir',
+    replaying: (n: number) => `${n} llavors per caure`,
+    zoomOut: 'Allunya\'t per tornar al globus',
+    none: 'Encara no hi ha boscos desats.',
+    noWebgl: 'Aquest dispositiu no pot dibuixar el globus (sense WebGL).',
+    months: ['gen', 'feb', 'març', 'abr', 'maig', 'juny', 'jul', 'ag', 'set', 'oct', 'nov', 'des'],
+    mute: 'Silenciar',
+    soundOn: 'Activar el so',
+  },
   wood: {
     prompt: 'Escriu un codi de dutxa',
     plant: 'Plantar',
@@ -207,7 +252,7 @@ const ca: PerfStrings = {
 }
 
 const it: PerfStrings = {
-  home: { menu: 'Menu principale', test: 'Test', shower: 'Doccia', wood: 'Bosco' },
+  home: { menu: 'Menu principale', test: 'Test', shower: 'Doccia', wood: 'Bosco', globe: 'Globo' },
   mail: {
     title: 'Restiamo in vibrazione?',
     body: 'Lascia la tua email e ti invieremo un link per entrare nel gruppo Plantavibras e sapere delle prossime sessioni. Inviamo solo la tua email: le tue risposte restano su questo dispositivo.',
@@ -241,6 +286,21 @@ const it: PerfStrings = {
     less: '10 secondi in meno',
     more: '10 secondi in più',
     planned: (time: string, dest: string) => `Doccia di ${time} vicino a ${dest}`,
+  },
+  globe: {
+    title: 'Boschi del mondo',
+    hint: 'Trascina per girare · avvicinati a un bosco per entrare',
+    back: 'Torna al menu',
+    toGlobe: 'Torna al globo',
+    plants: (n: number) => `${n} piante`,
+    replay: 'Rivedi',
+    replaying: (n: number) => `${n} semi ancora da cadere`,
+    zoomOut: 'Allontanati per tornare al globo',
+    none: 'Ancora nessun bosco salvato.',
+    noWebgl: 'Questo dispositivo non può disegnare il globo (niente WebGL).',
+    months: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
+    mute: 'Silenzia',
+    soundOn: 'Attiva il suono',
   },
   wood: {
     prompt: 'Scrivi un codice doccia',

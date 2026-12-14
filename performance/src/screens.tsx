@@ -21,13 +21,14 @@ import { usePerfT } from './strings'
  * The app's splash and menu (same classes, same breath), with the
  * performance's three choices: Test, Shower and Wood.
  */
-export function PerfHome({ splash, onSplashDone, gate, onTest, onShower, onWood, topBar }: {
+export function PerfHome({ splash, onSplashDone, gate, onTest, onShower, onWood, onGlobe, topBar }: {
   splash: boolean
   onSplashDone: () => void
   gate?: ReactNode
   onTest: () => void
   onShower: () => void
   onWood: () => void
+  onGlobe: () => void
   topBar: ReactNode
 }) {
   const [settled, setSettled] = useState(!splash)
@@ -70,6 +71,9 @@ export function PerfHome({ splash, onSplashDone, gate, onTest, onShower, onWood,
             </button>
             <button type="button" className="home-btn home-btn--alt" onClick={onWood} tabIndex={settled ? 0 : -1}>
               {p.home.wood}
+            </button>
+            <button type="button" className="home-btn home-btn--alt" onClick={onGlobe} tabIndex={settled ? 0 : -1}>
+              {p.home.globe}
             </button>
           </nav>
         </main>

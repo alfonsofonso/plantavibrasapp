@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CheckInResult } from '../../src/checkin/scoring'
 import { Aura } from '../../src/components/Aura'
@@ -17,7 +17,19 @@ import { WoodScreen } from './WoodScreen'
 import '../../src/App.css'
 import './performance.css'
 
-type Stage = 'home' | 'tune' | 'mail' | 'code' | 'shower' | 'showering' | 'wood'
+// The globe brings Three.js and the land map: only loaded when opened.
+const GlobeScreen = lazy(() => import('./GlobeScreen').then((m) => ({ default: m.GlobeScreen })))
+
+type Stage = 'home' | 'tune' | 'mail' | 'code' | 'shower' | 'showering' | 'wood' | 'globe'
+
+/** The globe has its own address, …/#globe, to open it straight away. */
+const GLOBE_HASH = '#globe'
+const startStage = (): Stage => (typeof location !== 'undefined' && location.hash === GLOBE_HASH ? 'globe' : 'home')
+
+function setHash(hash: string) {
+  if (typeof history === 'undefined' || location.hash === hash) return
+  history.replaceState(null, '', `${location.pathname}${location.search}${hash}`)
+}
 
 function withTransition(update: () => void) {
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -36,6 +48,8 @@ function withTransition(update: () => void) {
  * Wood = the end of the performance: a generative forest where each code
  *   typed (or a random seed) grows a plant, all growing together, with the
  *   median of every vibration as one sound that never stops (WoodScreen.tsx).
+ * Globe = the saved woods of past performances, pinned on a turning Earth
+ *   where they were saved; zoom in to enter one (GlobeScreen.tsx, #globe).
  *
  * The device is shared by many people, so nothing personal is kept on it:
  * no history, no saved profile (the profile tuners are asked each test). Only
@@ -47,8 +61,9 @@ export default function PerformanceApp() {
   const t = i18n.t
   const p = usePerfT()
   const [firstListen, setFirstListen] = useState<FirstListen>(() => loadFirstListen())
-  const [stage, setStageNow] = useState<Stage>('home')
+  const [stage, setStageNow] = useState<Stage>(startStage)
   const setStage = (next: Stage) => withTransition(() => setStageNow(next))
+  useEffect(() => setHash(stage === 'globe' ? GLOBE_HASH : ''), [stage])
   const [splash, setSplash] = useState(true)
   const endSplash = useCallback(() => setSplash(false), [])
   const [round, setRound] = useState(0)
@@ -86,6 +101,7 @@ export default function PerformanceApp() {
           onTest={startTest}
           onShower={() => setStage('shower')}
           onWood={() => setStage('wood')}
+          onGlobe={() => setStage('globe')}
           topBar={
             <header className="home-top">
               <span className="home-meta">
@@ -112,6 +128,14 @@ export default function PerformanceApp() {
 
   if (stage === 'wood') {
     return <WoodScreen gainDb={firstListen.gainDb} onBack={goHome} />
+  }
+
+  if (stage === 'globe') {
+    return (
+      <Suspense fallback={null}>
+        <GlobeScreen gainDb={firstListen.gainDb} onBack={goHome} />
+      </Suspense>
+    )
   }
 
   if (stage === 'tune') {
