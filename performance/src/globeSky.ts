@@ -22,7 +22,7 @@
  * - liss-phosphor: one large figure as glowing phosphor, morphing slowly.
  * - orbit-*: the orbits as particles, like the Wood's pollen and fireflies
  *   and the globe's own dots (orbitParticles): pollen drifting along them,
- *   fireflies glowing slowly, a dotted path with slow pulses of light
+ *   fireflies barely moving and glowing on and off over 30–50 s, a dotted path with slow pulses of light
  *   travelling along it, or the saved woods' seeds in their quadrant colours.
  */
 
@@ -438,10 +438,11 @@ export function createGlobeSky(sky: Sky): GlobeSky | null {
 
 export type OrbitStyle = 'pollen' | 'fireflies' | 'pulse' | 'seeds' | 'path'
 
+// The orbits turn very slowly (Doc, 14 Dec 2026: "way more slower fireflies").
 const ORBITS = [
-  { a: 3, b: 2, c: 5, r: 1.55, speed: 0.03 },
-  { a: 2, b: 3, c: 4, r: 1.9, speed: -0.02 },
-  { a: 5, b: 4, c: 3, r: 2.3, speed: 0.012 },
+  { a: 3, b: 2, c: 5, r: 1.55, speed: 0.006 },
+  { a: 2, b: 3, c: 4, r: 1.9, speed: -0.004 },
+  { a: 5, b: 4, c: 3, r: 2.3, speed: 0.0025 },
 ]
 
 /**
@@ -471,7 +472,7 @@ export function orbitParticles(style: OrbitStyle, seedColours: string[] = []): {
       turn[k] = o.speed
       // Pollen and seeds travel in streams, like small flocks along the orbit.
       along[k] = style === 'pulse' || style === 'path' ? i / per : style === 'fireflies' ? rnd() : (Math.floor(rnd() * 5) + rnd() * rnd() * 0.06) / 5
-      speed[k] = style === 'pulse' || style === 'path' ? 0 : style === 'fireflies' ? 0.004 + rnd() * 0.004 : (0.009 + rnd() * 0.002) * (oi % 2 ? -1 : 1)
+      speed[k] = style === 'pulse' || style === 'path' ? 0 : style === 'fireflies' ? (0.0006 + rnd() * 0.0008) * (rnd() < 0.5 ? -1 : 1) : (0.009 + rnd() * 0.002) * (oi % 2 ? -1 : 1)
       size[k] = style === 'fireflies' ? 3.2 + rnd() * 2 : style === 'seeds' ? 2.4 + rnd() * 1.4 : style === 'pulse' || style === 'path' ? 1.1 : 0.9 + rnd() * 1.4
       seed[k] = rnd()
       const c = style === 'seeds' ? seeds[Math.floor(rnd() * seeds.length)] : style === 'fireflies' ? palette[rnd() < 0.7 ? 0 : 2] : palette[oi === 1 ? 3 : rnd() < 0.7 ? 0 : rnd() < 0.6 ? 1 : 2]
@@ -508,7 +509,7 @@ export function orbitParticles(style: OrbitStyle, seedColours: string[] = []): {
         p = vec3(p.x * cos(ry) + p.z * sin(ry), p.y, -p.x * sin(ry) + p.z * cos(ry));
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float glow;
-        if (uMode == 1) glow = smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(uTime * (0.4 + 0.3 * seed) + seed * 50.0));
+        if (uMode == 1) glow = smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(uTime * (0.12 + 0.1 * seed) + seed * 50.0));
         else if (uMode == 4) glow = 0.4;
         else if (uMode == 2) glow = 0.18 + 0.82 * pow(0.5 + 0.5 * sin(t * 2.0 - uTime * 0.7), 10.0);
         else glow = 0.55 + 0.45 * sin(uTime * (0.25 + 0.3 * seed) + seed * 30.0);
