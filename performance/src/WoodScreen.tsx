@@ -1,14 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { CODE_LENGTH, formatCode, normalizeCode } from './showerCode'
 import { usePerfT } from './strings'
 import { useWoodSound } from './useWoodSound'
 import { emptyWood, loadWood, plantCode, randomCode, saveWood, WOOD_MAX, woodPlants, woodLook, woodVibration, type PlantError, type Wood } from './wood'
+import { readRecord, recordFileName, recordText, woodRecord } from './woodRecord'
 
 const WoodCanvas = lazy(() => import('./WoodCanvas'))
 
 /** Never more than ~3 new seeds a second (the visuals' event limit). */
 const MIN_PLANT_GAP_MS = 350
-/** The reset question goes away by itself after this long. */
+/** The reset and load questions go away by themselves after this long. */
 const RESET_ASK_MS = 5000
 
 /**
@@ -18,6 +19,8 @@ const RESET_ASK_MS = 5000
  * growing together. The sound is the median of every planted vibration,
  * gliding as the wood fills, and it never stops by itself. The wood is kept
  * on this device (codes only) until the small Reset button top left is pressed and confirmed.
+ * Save downloads the wood as the performance's result (woodRecord.ts); Load
+ * brings a saved file back, as grown as it was when saved.
  */
 export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => void }) {
   const p = usePerfT()
@@ -25,10 +28,13 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
   const [raw, setRaw] = useState('')
   const [problem, setProblem] = useState<PlantError | null>(null)
   const [noGl, setNoGl] = useState(false)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<null | 'reset' | 'load'>(null)
+  const [pending, setPending] = useState<Wood | null>(null)
+  const [fileError, setFileError] = useState(false)
   const lastPlant = useRef(0)
   const askTimer = useRef<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const plants = useMemo(() => woodPlants(wood), [wood])
   const vibration = useMemo(() => woodVibration(plants), [plants])
@@ -76,20 +82,61 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
   }
 
   function stopAsking() {
-    setAsking(false)
+    setAsking(null)
+    setPending(null)
     if (askTimer.current) window.clearTimeout(askTimer.current)
     askTimer.current = null
   }
 
   /** Reset asks first ("Clear the wood?"), so a stray click never empties the wood. */
-  function askReset() {
-    stopAsking()
-    setAsking(true)
+  function ask(what: 'reset' | 'load') {
+    if (askTimer.current) window.clearTimeout(askTimer.current)
+    setAsking(what)
     askTimer.current = window.setTimeout(stopAsking, RESET_ASK_MS)
+  }
+
+  /** Save: the wood as a file, the performance's result. */
+  function saveFile() {
+    const now = Date.now()
+    const blob = new Blob([recordText(woodRecord(wood, now))], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = recordFileName(now)
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  /** Load: read the chosen file; replace the wood straight away if it is empty, otherwise ask first. */
+  async function chooseFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const r = readRecord(await file.text(), Date.now())
+    if ('error' in r) {
+      setFileError(true)
+      return
+    }
+    setFileError(false)
+    if (wood.entries.length === 0) takeWood(r.wood)
+    else {
+      setPending(r.wood)
+      ask('load')
+    }
+  }
+
+  function takeWood(next: Wood) {
+    stopAsking()
+    setWood(next)
+    setProblem(null)
+    inputRef.current?.focus()
   }
 
   function reset() {
     stopAsking()
+    setFileError(false)
     setWood(emptyWood())
     sound.stop()
     setProblem(null)
@@ -104,7 +151,9 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
         ? p.wood.invalid
         : problem === 'incomplete'
           ? p.wood.incomplete
-          : sound.error
+          : fileError
+            ? p.wood.badFile
+            : sound.error
 
   return (
     <div className="wood">
@@ -121,19 +170,32 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
           ←
         </button>
         {asking ? (
-          <span className="wood-ask" role="group" aria-label={p.wood.resetAsk}>
-            <span className="wood-ask-q">{p.wood.resetAsk}</span>
-            <button type="button" className="wood-pill wood-pill-yes" onClick={reset}>
-              {p.wood.resetYes}
+          <span className="wood-ask" role="group" aria-label={asking === 'reset' ? p.wood.resetAsk : p.wood.loadAsk}>
+            <span className="wood-ask-q">{asking === 'reset' ? p.wood.resetAsk : p.wood.loadAsk}</span>
+            <button
+              type="button"
+              className="wood-pill wood-pill-yes"
+              onClick={() => (asking === 'reset' ? reset() : pending && takeWood(pending))}
+            >
+              {asking === 'reset' ? p.wood.resetYes : p.wood.loadYes}
             </button>
             <button type="button" className="wood-pill" onClick={stopAsking} autoFocus>
               {p.wood.resetNo}
             </button>
           </span>
         ) : (
-          <button type="button" className="wood-pill" onClick={askReset} disabled={plants.length === 0}>
-            ↺ {p.wood.reset}
-          </button>
+          <>
+            <button type="button" className="wood-pill" onClick={() => ask('reset')} disabled={plants.length === 0}>
+              ↺ {p.wood.reset}
+            </button>
+            <button type="button" className="wood-pill" onClick={saveFile} disabled={plants.length === 0}>
+              ↓ {p.wood.save}
+            </button>
+            <button type="button" className="wood-pill" onClick={() => fileRef.current?.click()}>
+              ↑ {p.wood.load}
+            </button>
+            <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => void chooseFile(e)} />
+          </>
         )}
         {vibration && (
           <button

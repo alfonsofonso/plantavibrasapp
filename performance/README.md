@@ -16,8 +16,11 @@ assets from `src/` and `public/` without changing them. It has three buttons:
   the plants keep growing together; the same code twice grows a sister plant;
   at most 100. One sound plays the median of every planted vibration and
   glides as the wood fills, without stopping (the Wood is the exception to the
-  60-minute stop). The wood is kept on the device (codes only) until the tiny
-  reset button top left is held for 1.5 s. Plan: `docs/wood-plan.md`.
+  60-minute stop). The wood is kept on the device (codes only) until
+  **Reset** top left is pressed and confirmed. **Save** downloads the wood as
+  the performance's result (a JSON file: every plant in order, with time,
+  position and vibration); **Load** brings a saved wood back as it was.
+  Plan: `docs/wood-plan.md`.
 
 The code holds the point **halfway between the test's start and goal**, plus its
 inner weather, landscape and a seed. That is 6 letters (`G4G-GAM`), and a check
