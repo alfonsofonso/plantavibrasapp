@@ -2,12 +2,21 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { GALLERY } from './gallery'
 import { pinDate, pinPlace, type GlobePin } from './globe'
 import { createGlobeScene, type GlobeScene, type PinLabel } from './globeScene'
+import { DEFAULT_SKY, skyOf } from './globeSky'
 import { usePerfT } from './strings'
 import { useWoodSound } from './useWoodSound'
 import { emptyWood, plantCode, woodLook, woodPlants, woodVibration, type Wood } from './wood'
 import { readRecord, replayCodes, replayGap } from './woodRecord'
 
 const WoodCanvas = lazy(() => import('./WoodCanvas'))
+
+const QUADRANT_TOKEN: Record<string, string> = { calm: '--teal', excited: '--lime', tense: '--tense', fatigued: '--lavender' }
+
+/** Every saved plant's quadrant colour, from the theme's tokens. */
+function seedColours(): string[] {
+  const css = getComputedStyle(document.documentElement)
+  return GALLERY.flatMap((pin) => (pin.record.plants ?? []).map((pl) => css.getPropertyValue(QUADRANT_TOKEN[pl.quadrant] ?? '--lime').trim() || '#b8fe1e'))
+}
 
 /** Scrolling out this far (wheel pixels) inside a wood goes back to the globe. */
 const WHEEL_OUT = 360
@@ -38,6 +47,9 @@ export function GlobeScreen({ gainDb, onBack }: { gainDb: number; onBack: () => 
     try {
       globe = createGlobeScene(canvas, {
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        // Fireflies on Lissajous orbits (Doc, 14 Dec 2026); ?sky=… shows the other proposals (globeSky.ts).
+        sky: skyOf(new URLSearchParams(window.location.search).get('sky') ?? DEFAULT_SKY),
+        seedColours: seedColours(),
         start: GALLERY[0],
         onEnter: (pin) => openRef.current(pin),
         onLabels: (labels: PinLabel[]) => {

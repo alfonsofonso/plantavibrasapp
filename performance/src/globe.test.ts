@@ -98,3 +98,13 @@ describe('the gallery', () => {
     expect('wood' in r && r.wood.entries.length).toBe(48)
   })
 })
+
+describe('globe backgrounds', () => {
+  it('defaults to fireflies on the orbits and reads ?sky=', async () => {
+    const { DEFAULT_SKY, skyOf } = await import('./globeSky')
+    expect(DEFAULT_SKY).toBe('orbit-fireflies')
+    expect(skyOf('ripples')).toBe('ripples')
+    expect(skyOf('nonsense')).toBe('none')
+    expect(skyOf(null)).toBe('none')
+  })
+})

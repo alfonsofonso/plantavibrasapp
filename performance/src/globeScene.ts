@@ -13,9 +13,14 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { landDots, latLonToVec3, pinInView, type GlobePin, type Vec3 } from './globe'
+import { createGlobeSky, lissOrbits, orbitParticles, type OrbitStyle, type Sky } from './globeSky'
 
 export interface GlobeSceneOptions {
   reducedMotion: boolean
+  /** The background behind the globe (globeSky.ts). */
+  sky?: Sky
+  /** For the 'orbit-seeds' sky: the saved woods' plant colours. */
+  seedColours?: string[]
   /** The pin the camera faces first. */
   start?: { lat: number; lon: number }
   /** Called once when the camera is close on a pin, or a tapped pin has been reached. */
@@ -98,8 +103,19 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, alpha: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 2))
   renderer.setClearColor(0x000000, 0)
+  renderer.autoClear = false
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(38, 1, 0.005, 50)
+  const sky = createGlobeSky(options.sky ?? 'none')
+  // Orbits live around the Earth in its own scene (they pass behind it); they do not turn with it.
+  const orbits = options.sky === 'liss-orbits' ? lissOrbits() : null
+  if (orbits) scene.add(orbits.group)
+  const orbitStyle = options.sky?.startsWith('orbit-') ? (options.sky.slice(6) as OrbitStyle) : null
+  const particles = orbitStyle ? orbitParticles(orbitStyle, options.seedColours) : null
+  if (particles) scene.add(particles.points)
+  // A faint dotted path under pollen, fireflies and seeds, so the orbits keep their shape.
+  const path = orbitStyle && orbitStyle !== 'pulse' ? orbitParticles('path') : null
+  if (path) scene.add(path.points)
   const disposables: { dispose(): void }[] = []
   const keep = <T extends { dispose(): void }>(x: T) => {
     disposables.push(x)
@@ -465,6 +481,15 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
     dotMat.uniforms.uScale.value = h * renderer.getPixelRatio() * 0.0075
     // Close up the dots stay dots, not blobs.
     dotMat.uniforms.uMax.value = 5 * renderer.getPixelRatio()
+    renderer.clear()
+    orbits?.update(options.reducedMotion ? clock * 0.3 : clock)
+    particles?.update(options.reducedMotion ? clock * 0.3 : clock, renderer.getPixelRatio(), h)
+    path?.update(options.reducedMotion ? clock * 0.3 : clock, renderer.getPixelRatio(), h)
+    if (sky) {
+      // The globe's radius on screen, as a fraction of the height.
+      const screenR = Math.tan(Math.asin(Math.min(1, 1 / dist))) / Math.tan((camera.fov * Math.PI) / 360) / 2
+      sky.draw(renderer, options.reducedMotion ? clock * 0.3 : clock, screenR, canvas.clientWidth || window.innerWidth, h)
+    }
     renderer.render(scene, camera)
 
     if (options.onLabels) {
@@ -520,6 +545,10 @@ export function createGlobeScene(canvas: HTMLCanvasElement, options: GlobeSceneO
       canvas.removeEventListener('pointerup', onUp)
       controls.dispose()
       clearPins()
+      sky?.dispose()
+      orbits?.dispose()
+      particles?.dispose()
+      path?.dispose()
       for (const d of disposables) d.dispose()
       renderer.dispose()
     },
