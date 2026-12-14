@@ -20,7 +20,8 @@ assets from `src/` and `public/` without changing them. It has three buttons:
   **Reset** top left is pressed and confirmed. **Save** asks for a name and
   downloads the wood as the performance's result (a JSON file: the name, the
   save time, where it was saved if the browser may tell, and every plant in
-  order, with time, position and vibration); **Load** brings a saved wood back as it was.
+  order, with time, position and vibration); **Load** replays a saved wood: its seeds fall
+  again one by one, in order, 3–10 s apart.
   Plan: `docs/wood-plan.md`.
 
 The code holds the point **halfway between the test's start and goal**, plus its

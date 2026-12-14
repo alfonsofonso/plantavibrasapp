@@ -4,7 +4,7 @@ import { usePerfT } from './strings'
 import { useWoodSound } from './useWoodSound'
 import { emptyWood, loadWood, plantCode, randomCode, saveWood, WOOD_MAX, woodPlants, woodLook, woodVibration, type PlantError, type Wood } from './wood'
 import { devicePlace } from './woodPlace'
-import { defaultName, readRecord, recordFileName, recordText, woodRecord } from './woodRecord'
+import { defaultName, readRecord, recordFileName, recordText, replayCodes, replayGap, woodRecord } from './woodRecord'
 
 const WoodCanvas = lazy(() => import('./WoodCanvas'))
 
@@ -21,7 +21,8 @@ const RESET_ASK_MS = 8000
  * gliding as the wood fills, and it never stops by itself. The wood is kept
  * on this device (codes only) until the small Reset button top left is pressed and confirmed.
  * Save downloads the wood as the performance's result (woodRecord.ts); Load
- * brings a saved file back, as grown as it was when saved.
+ * replays a saved file: the ground empties and its seeds fall again one by
+ * one, in order, 3–10 s apart, each falling and growing as in the show.
  */
 export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => void }) {
   const p = usePerfT()
@@ -32,6 +33,9 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
   const [asking, setAsking] = useState<null | 'reset' | 'load'>(null)
   const [pending, setPending] = useState<Wood | null>(null)
   const [fileError, setFileError] = useState(false)
+  /** Codes of a loaded wood still to fall, in order. */
+  const [replay, setReplay] = useState<string[]>([])
+  const replayTimer = useRef<number | null>(null)
   /** The name being typed for a save (null: not saving). */
   const [naming, setNaming] = useState<string | null>(null)
   const [saveNote, setSaveNote] = useState<null | 'saving' | 'noPlace'>(null)
@@ -54,6 +58,7 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
   useEffect(() => saveWood(wood), [wood])
   useEffect(() => () => {
     if (askTimer.current) window.clearTimeout(askTimer.current)
+    if (replayTimer.current) window.clearTimeout(replayTimer.current)
   }, [])
   // Esc goes back to the menu (the wood stays saved).
   useEffect(() => {
@@ -161,15 +166,41 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
     }
   }
 
+  /** Load: empty the ground and replay the saved seeds, the first one now. */
   function takeWood(next: Wood) {
     stopAsking()
-    setWood(next)
+    const codes = replayCodes(next)
+    const first = plantCode(emptyWood(), codes[0], Date.now())
+    setWood('error' in first ? emptyWood() : first.wood)
+    setReplay(codes.slice(1))
     setProblem(null)
     inputRef.current?.focus()
+    // Loading is a gesture: the sound may start here (AS-11).
+    if (!('error' in first)) void sound.start(woodVibration(woodPlants(first.wood)))
   }
+
+  // The replay: the next saved seed falls 3–10 s after the last one.
+  useEffect(() => {
+    if (replay.length === 0) return
+    replayTimer.current = window.setTimeout(() => {
+      replayTimer.current = null
+      const now = Date.now()
+      lastPlant.current = now
+      setWood((w) => {
+        const r = plantCode(w, replay[0], now)
+        return 'error' in r ? w : r.wood
+      })
+      setReplay((q) => q.slice(1))
+    }, replayGap())
+    return () => {
+      if (replayTimer.current) window.clearTimeout(replayTimer.current)
+      replayTimer.current = null
+    }
+  }, [replay])
 
   function reset() {
     stopAsking()
+    setReplay([])
     setFileError(false)
     setWood(emptyWood())
     sound.stop()
@@ -268,6 +299,11 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
       </div>
 
       <form className="wood-entry" onSubmit={submit}>
+        {replay.length > 0 && (
+          <p className="pv-small wood-note" aria-live="polite">
+            {p.wood.replaying(replay.length)}
+          </p>
+        )}
         {message && (
           <p className="pv-small wood-message" role="alert">
             {message}

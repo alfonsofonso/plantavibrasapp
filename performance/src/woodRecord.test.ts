@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { plantCode, randomCode, serializeWood, woodPlants, emptyWood, type Wood } from './wood'
-import { defaultName, readRecord, recordFileName, recordText, woodRecord, RECORD_KIND } from './woodRecord'
+import { defaultName, readRecord, replayCodes, replayGap, REPLAY_MAX_MS, REPLAY_MIN_MS, recordFileName, recordText, woodRecord, RECORD_KIND } from './woodRecord'
 import { mulberry32 } from '../../src/scape/random'
 
 function grow(n: number, start: number, gapMs: number): Wood {
@@ -90,5 +90,40 @@ describe('saving a performance', () => {
     expect(readRecord('not json', 0)).toEqual({ error: 'unreadable' })
     expect(readRecord('{"hello":1}', 0)).toEqual({ error: 'unreadable' })
     expect(readRecord('{"entries":[{"code":"ZZZZZZ","at":1}]}', 0)).toEqual({ error: 'empty' })
+  })
+})
+
+describe('replaying a saved wood', () => {
+  it('drops the saved codes in order, 3–10 s apart', () => {
+    const wood = grow(6, 0, 1000)
+    expect(replayCodes(wood)).toEqual(wood.entries.map((e) => e.code))
+    const rng = mulberry32(3)
+    for (let i = 0; i < 200; i++) {
+      const g = replayGap(rng)
+      expect(g).toBeGreaterThanOrEqual(REPLAY_MIN_MS)
+      expect(g).toBeLessThanOrEqual(REPLAY_MAX_MS)
+    }
+    expect(replayGap(() => 0)).toBe(3000)
+    expect(replayGap(() => 1)).toBe(10000)
+  })
+
+  it('grows the same plants in the same places when replayed', () => {
+    const wood = grow(8, 0, 1000)
+    let again = emptyWood()
+    let t = 5_000_000
+    for (const code of replayCodes(wood)) {
+      const r = plantCode(again, code, t)
+      if ('error' in r) throw new Error(r.error)
+      again = r.wood
+      t += replayGap()
+    }
+    const a = woodPlants(wood)
+    const b = woodPlants(again)
+    b.forEach((p, i) => {
+      expect(p.code).toBe(a[i].code)
+      expect(p.variation).toBe(a[i].variation)
+      expect(p.x).toBe(a[i].x)
+      expect(p.seed).toBe(a[i].seed)
+    })
   })
 })

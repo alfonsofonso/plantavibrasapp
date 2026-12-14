@@ -15,8 +15,11 @@
  * - `entries`: codes and times only, which is all the wood needs to grow the
  *   same plants again (positions and shapes follow from the order and code).
  *
- * Loading keeps the timing: the wood comes back as it was at the moment it
- * was saved (the last plant as old as it was then), and goes on growing.
+ * Loading replays the performance (Doc, 14 Dec 2026): the ground starts
+ * empty and the saved codes fall again one by one, in the saved order, every
+ * REPLAY_MIN_MS…REPLAY_MAX_MS (random), each seed falling and growing as live.
+ * readRecord still gives the wood as it was when saved (times shifted to
+ * now), for the order and for anything that wants it grown at once.
  */
 
 import { parseWood, woodPlants, woodVibration, type Wood } from './wood'
@@ -187,4 +190,18 @@ export function readRecord(text: string, now: number): { wood: Wood } | { error:
   const savedAt = typeof savedAtMs === 'number' && Number.isFinite(savedAtMs) ? Math.max(savedAtMs, lastAt) : lastAt
   const shift = now - savedAt
   return { wood: { entries: wood.entries.map((e) => ({ code: e.code, at: e.at + shift })) } }
+}
+
+/** Seconds between replayed seeds: random in this range (Doc: 3–10 s). */
+export const REPLAY_MIN_MS = 3000
+export const REPLAY_MAX_MS = 10000
+
+/** The wait before the next replayed seed. */
+export function replayGap(random: () => number = Math.random): number {
+  return Math.round(REPLAY_MIN_MS + random() * (REPLAY_MAX_MS - REPLAY_MIN_MS))
+}
+
+/** The codes to replay, in planting order. */
+export function replayCodes(wood: Wood): string[] {
+  return wood.entries.map((e) => e.code)
 }

@@ -261,3 +261,8 @@
   text-align: right;
   color: var(--tense);
 }
+.wood-note {
+  margin: 0;
+  text-align: right;
+  color: var(--ink-muted);
+}
