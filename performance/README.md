@@ -17,9 +17,10 @@ assets from `src/` and `public/` without changing them. It has three buttons:
   at most 100. One sound plays the median of every planted vibration and
   glides as the wood fills, without stopping (the Wood is the exception to the
   60-minute stop). The wood is kept on the device (codes only) until
-  **Reset** top left is pressed and confirmed. **Save** downloads the wood as
-  the performance's result (a JSON file: every plant in order, with time,
-  position and vibration); **Load** brings a saved wood back as it was.
+  **Reset** top left is pressed and confirmed. **Save** asks for a name and
+  downloads the wood as the performance's result (a JSON file: the name, the
+  save time, where it was saved if the browser may tell, and every plant in
+  order, with time, position and vibration); **Load** brings a saved wood back as it was.
   Plan: `docs/wood-plan.md`.
 
 The code holds the point **halfway between the test's start and goal**, plus its

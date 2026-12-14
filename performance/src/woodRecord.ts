@@ -7,6 +7,10 @@
  *   (clock time and seconds from the first seed), where it stands (x, z on
  *   the ground, the same units as the scene; 0, 0 is the middle) and the
  *   vibration it carries (valence, arousal, weather, landscape).
+ * - `name`: what the performer called it when saving (asked at every save).
+ * - `savedAt` / `savedAtLocal`: when it was saved (UTC and the device's local time).
+ * - `location`: where it was saved (the device's geolocation, asked with the
+ *   browser's permission), or null with `locationNote` saying why.
  * - `vibration`: the median the wood's sound ended on.
  * - `entries`: codes and times only, which is all the wood needs to grow the
  *   same plants again (positions and shapes follow from the order and code).
@@ -38,11 +42,36 @@ export interface WoodRecordPlant {
   landscape: string
 }
 
+/** Where the wood was saved. */
+export interface WoodLocation {
+  latitude: number
+  longitude: number
+  /** The device's own estimate, metres. */
+  accuracyMeters: number | null
+}
+
+/** Why a record has no location. */
+export type LocationNote = 'denied' | 'unavailable' | 'timeout' | 'unsupported'
+
+export interface WoodRecordInfo {
+  name?: string
+  location?: WoodLocation | null
+  locationNote?: LocationNote | null
+  /** The device's time zone, e.g. Europe/Madrid. */
+  timeZone?: string
+}
+
 export interface WoodRecord {
   kind: typeof RECORD_KIND
   v: typeof RECORD_VERSION
+  name: string
   savedAt: string
+  /** The save time on the device's clock, e.g. 2026-12-14 21:30:05. */
+  savedAtLocal: string
+  timeZone: string | null
   savedAtMs: number
+  location: WoodLocation | null
+  locationNote: LocationNote | null
   startedAt: string | null
   /** Seconds from the first seed to the save. */
   durationSeconds: number
@@ -54,16 +83,40 @@ export interface WoodRecord {
 
 const round = (v: number, digits = 3) => Math.round(v * 10 ** digits) / 10 ** digits
 
-/** The record of a wood, saved at `now` (ms). */
-export function woodRecord(wood: Wood, now: number): WoodRecord {
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** `2026-12-14 21:30:05`, in the device's local time. */
+export function localStamp(now: number): string {
+  const d = new Date(now)
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+}
+
+/** The name a save suggests: `Bosc 2026-12-14 21:30`. */
+export function defaultName(now: number): string {
+  return `Bosc ${localStamp(now).slice(0, 16)}`
+}
+
+/** The record of a wood, saved at `now` (ms), with its name and where it was saved. */
+export function woodRecord(wood: Wood, now: number, info: WoodRecordInfo = {}): WoodRecord {
   const plants = woodPlants(wood)
   const start = plants.length > 0 ? plants[0].at : null
   const v = woodVibration(plants)
   return {
     kind: RECORD_KIND,
     v: RECORD_VERSION,
+    name: info.name?.trim() || defaultName(now),
     savedAt: new Date(now).toISOString(),
+    savedAtLocal: localStamp(now),
+    timeZone: info.timeZone ?? null,
     savedAtMs: now,
+    location: info.location
+      ? {
+          latitude: round(info.location.latitude, 6),
+          longitude: round(info.location.longitude, 6),
+          accuracyMeters: info.location.accuracyMeters === null ? null : Math.round(info.location.accuracyMeters),
+        }
+      : null,
+    locationNote: info.location ? null : (info.locationNote ?? null),
     startedAt: start === null ? null : new Date(start).toISOString(),
     durationSeconds: start === null ? 0 : round((now - start) / 1000, 1),
     count: plants.length,
@@ -93,11 +146,24 @@ export function recordText(record: WoodRecord): string {
   return JSON.stringify(record, null, 2) + '\n'
 }
 
-/** `bosc-2026-12-14-2130.json`, in local time. */
-export function recordFileName(now: number): string {
+/** A name as a safe piece of a file name: `Festa Major!` → `festa-major`. */
+function slug(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+}
+
+/** `bosc-festa-major-2026-12-14-2130.json` (`bosc-2026-12-14-2130.json` without a name), in local time. */
+export function recordFileName(now: number, name = ''): string {
   const d = new Date(now)
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `bosc-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`
+  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`
+  // The suggested name is only the date again: leave it out.
+  const s = name.trim() === defaultName(now) ? '' : slug(name).replace(/^bosc(-|$)/, '')
+  return `bosc-${s ? `${s}-` : ''}${stamp}.json`
 }
 
 /**

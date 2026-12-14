@@ -197,6 +197,21 @@
   align-items: center;
   gap: 0.4rem;
 }
+.wood-name {
+  height: 28px;
+  width: 15rem;
+  max-width: 50vw;
+  padding: 0 0.6rem;
+  border: 1px solid var(--lime);
+  border-radius: 14px;
+  background: rgba(3, 34, 1, 0.8);
+  color: var(--ink);
+  font: var(--text-small);
+}
+.wood-name:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
 .wood-ask-q {
   color: var(--ink);
   font: var(--text-small);

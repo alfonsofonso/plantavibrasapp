@@ -3,14 +3,15 @@ import { CODE_LENGTH, formatCode, normalizeCode } from './showerCode'
 import { usePerfT } from './strings'
 import { useWoodSound } from './useWoodSound'
 import { emptyWood, loadWood, plantCode, randomCode, saveWood, WOOD_MAX, woodPlants, woodLook, woodVibration, type PlantError, type Wood } from './wood'
-import { readRecord, recordFileName, recordText, woodRecord } from './woodRecord'
+import { devicePlace } from './woodPlace'
+import { defaultName, readRecord, recordFileName, recordText, woodRecord } from './woodRecord'
 
 const WoodCanvas = lazy(() => import('./WoodCanvas'))
 
 /** Never more than ~3 new seeds a second (the visuals' event limit). */
 const MIN_PLANT_GAP_MS = 350
 /** The reset and load questions go away by themselves after this long. */
-const RESET_ASK_MS = 5000
+const RESET_ASK_MS = 8000
 
 /**
  * The Wood: a full-screen generative forest for the end of the performance.
@@ -31,6 +32,13 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
   const [asking, setAsking] = useState<null | 'reset' | 'load'>(null)
   const [pending, setPending] = useState<Wood | null>(null)
   const [fileError, setFileError] = useState(false)
+  /** The name being typed for a save (null: not saving). */
+  const [naming, setNaming] = useState<string | null>(null)
+  const [saveNote, setSaveNote] = useState<null | 'saving' | 'noPlace'>(null)
+  const namingRef = useRef(naming)
+  useEffect(() => {
+    namingRef.current = naming
+  })
   const lastPlant = useRef(0)
   const askTimer = useRef<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -50,7 +58,10 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
   // Esc goes back to the menu (the wood stays saved).
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onBack()
+      if (e.key !== 'Escape') return
+      // Esc while naming a save only closes the name box.
+      if (namingRef.current !== null) setNaming(null)
+      else onBack()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -69,6 +80,7 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
     }
     lastPlant.current = now
     setProblem(null)
+    setSaveNote((n) => (n === 'noPlace' ? null : n))
     setWood(r.wood)
     // The planting is the gesture that starts the sound (AS-11).
     if (!sound.playing) void sound.start(woodVibration(woodPlants(r.wood)))
@@ -95,18 +107,40 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
     askTimer.current = window.setTimeout(stopAsking, RESET_ASK_MS)
   }
 
-  /** Save: the wood as a file, the performance's result. */
-  function saveFile() {
+  /** Save, step 1: ask for a name (Doc, 14 Dec 2026: every save is named). */
+  function askName() {
+    stopAsking()
+    setSaveNote(null)
+    setNaming(defaultName(Date.now()))
+  }
+
+  /** Save, step 2: the wood as a file, the performance's result, with its name, the save time and where it was saved. */
+  async function saveFile(e: FormEvent) {
+    e.preventDefault()
+    if (naming === null) return
     const now = Date.now()
-    const blob = new Blob([recordText(woodRecord(wood, now))], { type: 'application/json' })
+    const name = naming.trim() || defaultName(now)
+    const snapshot = wood
+    setNaming(null)
+    setSaveNote('saving')
+    const place = await devicePlace()
+    let timeZone: string | undefined
+    try {
+      timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    } catch {
+      timeZone = undefined
+    }
+    const record = woodRecord(snapshot, now, { name, location: place.location, locationNote: place.note, timeZone })
+    const blob = new Blob([recordText(record)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = recordFileName(now)
+    a.download = recordFileName(now, name)
     document.body.appendChild(a)
     a.click()
     a.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setSaveNote(place.location ? null : 'noPlace')
   }
 
   /** Load: read the chosen file; replace the wood straight away if it is empty, otherwise ask first. */
@@ -153,7 +187,11 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
           ? p.wood.incomplete
           : fileError
             ? p.wood.badFile
-            : sound.error
+            : saveNote === 'saving'
+              ? p.wood.saving
+              : saveNote === 'noPlace'
+                ? p.wood.savedNoPlace
+                : sound.error
 
   return (
     <div className="wood">
@@ -169,7 +207,25 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
         <button type="button" className="wood-tiny" onClick={onBack} aria-label={p.wood.back} title={p.wood.back}>
           ←
         </button>
-        {asking ? (
+        {naming !== null ? (
+          <form className="wood-ask" onSubmit={(e) => void saveFile(e)}>
+            <input
+              className="wood-name"
+              value={naming}
+              onChange={(e) => setNaming(e.target.value.slice(0, 80))}
+              aria-label={p.wood.saveName}
+              placeholder={p.wood.saveName}
+              autoFocus
+              onFocus={(e) => e.target.select()}
+            />
+            <button type="submit" className="wood-pill wood-pill-yes">
+              {p.wood.saveGo}
+            </button>
+            <button type="button" className="wood-pill" onClick={() => setNaming(null)}>
+              {p.wood.saveCancel}
+            </button>
+          </form>
+        ) : asking ? (
           <span className="wood-ask" role="group" aria-label={asking === 'reset' ? p.wood.resetAsk : p.wood.loadAsk}>
             <span className="wood-ask-q">{asking === 'reset' ? p.wood.resetAsk : p.wood.loadAsk}</span>
             <button
@@ -188,7 +244,7 @@ export function WoodScreen({ gainDb, onBack }: { gainDb: number; onBack: () => v
             <button type="button" className="wood-pill" onClick={() => ask('reset')} disabled={plants.length === 0}>
               ↺ {p.wood.reset}
             </button>
-            <button type="button" className="wood-pill" onClick={saveFile} disabled={plants.length === 0}>
+            <button type="button" className="wood-pill" onClick={askName} disabled={plants.length === 0 || saveNote === 'saving'}>
               ↓ {p.wood.save}
             </button>
             <button type="button" className="wood-pill" onClick={() => fileRef.current?.click()}>

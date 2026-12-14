@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { plantCode, randomCode, serializeWood, woodPlants, emptyWood, type Wood } from './wood'
-import { readRecord, recordFileName, recordText, woodRecord, RECORD_KIND } from './woodRecord'
+import { defaultName, readRecord, recordFileName, recordText, woodRecord, RECORD_KIND } from './woodRecord'
 import { mulberry32 } from '../../src/scape/random'
 
 function grow(n: number, start: number, gapMs: number): Wood {
@@ -36,8 +36,35 @@ describe('saving a performance', () => {
     expect(record.vibration).not.toBeNull()
   })
 
-  it('names the file by date and time', () => {
-    expect(recordFileName(new Date(2026, 11, 14, 21, 5).getTime())).toBe('bosc-2026-12-14-2105.json')
+  it('names the file by its name, date and time', () => {
+    const t = new Date(2026, 11, 14, 21, 5).getTime()
+    expect(recordFileName(t)).toBe('bosc-2026-12-14-2105.json')
+    expect(recordFileName(t, defaultName(t))).toBe('bosc-2026-12-14-2105.json')
+    expect(recordFileName(t, 'Festa Major de Gràcia!')).toBe('bosc-festa-major-de-gracia-2026-12-14-2105.json')
+    expect(recordFileName(t, 'Bosc del Raval')).toBe('bosc-del-raval-2026-12-14-2105.json')
+  })
+
+  it('keeps the name, the save time and where it was saved', () => {
+    const r = woodRecord(wood, saved, {
+      name: '  Festa Major  ',
+      location: { latitude: 41.3874123456, longitude: 2.1686987654, accuracyMeters: 23.6 },
+      timeZone: 'Europe/Madrid',
+    })
+    expect(r.name).toBe('Festa Major')
+    expect(r.savedAt).toBe('2026-12-14T20:10:00.000Z')
+    expect(r.savedAtLocal).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    expect(r.timeZone).toBe('Europe/Madrid')
+    expect(r.location).toEqual({ latitude: 41.387412, longitude: 2.168699, accuracyMeters: 24 })
+    expect(r.locationNote).toBeNull()
+  })
+
+  it('saves without a place when location is refused, and says why', () => {
+    const r = woodRecord(wood, saved, { name: '', location: null, locationNote: 'denied' })
+    expect(r.name).toBe(defaultName(saved))
+    expect(r.location).toBeNull()
+    expect(r.locationNote).toBe('denied')
+    const back = readRecord(recordText(r), saved)
+    expect('wood' in back).toBe(true)
   })
 
   it('loads back the same plants, aged as they were when saved', () => {
