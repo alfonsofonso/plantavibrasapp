@@ -27,7 +27,7 @@ assets from `src/` and `public/` without changing them. It has three buttons:
   performances on a slowly turning Earth drawn in lime dots, each pinned where
   it was saved. Drag to turn, wheel or pinch to zoom; zoom in close on a pin,
   or tap it or its name bottom left, and you go into that wood, grown as it
-  was when saved (**Replay** lets its seeds fall again; ♪ plays its sound).
+  was when saved (its sound starts as you enter, with **Mute**; **Replay** lets its seeds fall again).
   Back, Esc or zooming out returns to the globe. To add a wood, put its Save
   file (`bosc-….json`, with a location) in `performance/src/woods/` and push.
 

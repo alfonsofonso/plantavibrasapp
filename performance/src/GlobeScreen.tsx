@@ -18,7 +18,8 @@ const WHEEL_OUT = 360
  * saved (gallery.ts). Zoom in close on a pin, or tap it or its name, and
  * the page goes into that wood, grown as it was when it was saved; Replay
  * lets its seeds fall again in order. Back, Esc or zooming out returns to
- * the globe. The globe makes no sound; a wood plays only when asked (♪).
+ * the globe. The globe itself is silent; a wood plays its sound (the median
+ * of its plants, as in the show) as soon as you enter it, with a Mute button.
  */
 export function GlobeScreen({ gainDb, onBack }: { gainDb: number; onBack: () => void }) {
   const p = usePerfT()
@@ -178,6 +179,32 @@ function GalleryWood({ pin, gainDb, onClose }: { pin: GlobePin; gainDb: number; 
     return () => window.clearTimeout(id)
   }, [replay])
 
+  // The wood sounds as soon as you are in it (Doc, 14 Dec 2026). Browsers
+  // only allow sound after a tap or key on the page: if there has been one
+  // (the Globus button, the safety notice, a drag on the globe) it starts
+  // now, otherwise at the first tap or key in the wood.
+  const startRef = useRef(sound.start)
+  useEffect(() => {
+    startRef.current = sound.start
+  })
+  useEffect(() => {
+    const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true
+    if (active) {
+      // A tick later, so a remount (React's dev double effects) starts it once.
+      const id = window.setTimeout(() => void startRef.current(), 0)
+      return () => window.clearTimeout(id)
+    }
+    function onGesture() {
+      void startRef.current()
+    }
+    window.addEventListener('pointerdown', onGesture, { once: true })
+    window.addEventListener('keydown', onGesture, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', onGesture)
+      window.removeEventListener('keydown', onGesture)
+    }
+  }, [])
+
   // Zoom out (wheel or pinch) far enough and you are back on the globe.
   useEffect(() => {
     function onWheel(e: WheelEvent) {
@@ -247,13 +274,11 @@ function GalleryWood({ pin, gainDb, onClose }: { pin: GlobePin; gainDb: number; 
         </button>
         <button
           type="button"
-          className="wood-tiny"
+          className={`wood-pill ${sound.playing && !sound.muted ? 'wood-pill-yes' : ''}`}
           onClick={() => (sound.playing ? sound.toggleMute() : void sound.start())}
-          aria-label={sound.playing && !sound.muted ? p.globe.mute : p.globe.soundOn}
-          title={sound.playing && !sound.muted ? p.globe.mute : p.globe.soundOn}
-          aria-pressed={sound.playing && !sound.muted}
+          aria-pressed={sound.playing && sound.muted}
         >
-          {sound.playing && !sound.muted ? '♪' : '·'}
+          {sound.playing && !sound.muted ? `♪ ${p.globe.mute}` : `· ${p.globe.soundOn}`}
         </button>
       </div>
       <p className="pv-small globe-wood-hint">{p.globe.zoomOut}</p>
