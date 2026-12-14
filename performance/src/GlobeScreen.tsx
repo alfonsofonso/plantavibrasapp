@@ -131,7 +131,7 @@ export function GlobeScreen({ gainDb, onBack }: { gainDb: number; onBack: () => 
         </button>
         <div>
           <h1 className="globe-title">{p.globe.title}</h1>
-          <p className="pv-small globe-hint">{GALLERY.length ? p.globe.hint : p.globe.none}</p>
+          {GALLERY.length ? null : <p className="pv-small globe-hint">{p.globe.none}</p>}
         </div>
       </header>
 

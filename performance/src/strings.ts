@@ -43,8 +43,7 @@ const en = {
     planned: (time: string, dest: string) => `${time} shower near ${dest}`,
   },
   globe: {
-    title: 'Woods of the world',
-    hint: 'Drag to turn · zoom in on a wood to enter',
+    title: '((IM))PLANTACIONS',
     back: 'Back to the menu',
     toGlobe: 'Back to the globe',
     plants: (n: number) => `${n} plants`,
@@ -126,8 +125,7 @@ const es: PerfStrings = {
     planned: (time: string, dest: string) => `Ducha de ${time} cerca de ${dest}`,
   },
   globe: {
-    title: 'Bosques del mundo',
-    hint: 'Arrastra para girar · acércate a un bosque para entrar',
+    title: '((IM))PLANTACIONS',
     back: 'Volver al menú',
     toGlobe: 'Volver al globo',
     plants: (n: number) => `${n} plantas`,
@@ -207,8 +205,7 @@ const ca: PerfStrings = {
     planned: (time: string, dest: string) => `Dutxa de ${time} a prop de ${dest}`,
   },
   globe: {
-    title: 'Boscos del món',
-    hint: 'Arrossega per girar · apropa\'t a un bosc per entrar-hi',
+    title: '((IM))PLANTACIONS',
     back: 'Tornar al menú',
     toGlobe: 'Tornar al globus',
     plants: (n: number) => `${n} plantes`,
@@ -288,8 +285,7 @@ const it: PerfStrings = {
     planned: (time: string, dest: string) => `Doccia di ${time} vicino a ${dest}`,
   },
   globe: {
-    title: 'Boschi del mondo',
-    hint: 'Trascina per girare · avvicinati a un bosco per entrare',
+    title: '((IM))PLANTACIONS',
     back: 'Torna al menu',
     toGlobe: 'Torna al globo',
     plants: (n: number) => `${n} piante`,
