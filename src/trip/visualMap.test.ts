@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NoteEvent } from '../audio/layers/padLayer'
+import type { NoteEvent } from '../audio/layers/ombakLayer'
 import { scapeFromPoint } from '../scape/scape'
 import {
   createRateLimiter,

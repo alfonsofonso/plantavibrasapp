@@ -1,13 +1,14 @@
 /**
- * Plays a trip between two scapes: pad A and pad B cross-fade (equal power)
- * while the rain glides from A's rain to B's. The binaural/monaural core keeps
- * running in the engine underneath; everything here joins the engine's layer
- * bus, before the master band limits, loudness gain, limiter, user gain and
- * mute, so session fades and mute cover it all.
+ * Plays a trip between two scapes using the stereo Ombak somatic engine.
+ * The rain layer (`rainLayer.ts`) is currently turned off (kept in the codebase
+ * for future use). Everything here joins the engine's layer bus, before the
+ * master band limits, loudness gain, limiter, user gain and mute, so session
+ * fades and mute cover it all.
  */
 
-import { blendScape, crossfade, type Scape } from '../../scape/scape'
-import { createPadLayer, type NoteEvent, type PadLayer } from './padLayer'
+import type { DestinationId } from '../../checkin/scoring'
+import { blendScape, type Scape } from '../../scape/scape'
+import { createOmbakLayer, type NoteEvent, type OmbakLayer } from './ombakLayer'
 import { createRainLayer, type RainLayer } from './rainLayer'
 
 export interface ScapePlayer {
@@ -15,52 +16,74 @@ export interface ScapePlayer {
   update(k: number): Scape
   /** Live edits from the sound lab. */
   setScapes(a: Scape, b: Scape): void
-  /** Breath swell on the pads only (rain stays steady): gain ≤ 1, ramped. */
+  /** Breath swell on Ombak only (rain stays steady): gain ≤ 1, ramped. */
   setBreathGain(gain: number, seconds: number): void
   stop(fadeSeconds: number): void
 }
 
-/** Cross-fade and rain ramps follow the 250 ms poll with a little smoothing. */
+/** Rain ramps follow the 250 ms poll with a little smoothing. */
 const UPDATE_SECONDS = 0.5
+/** Rain layer is disabled for now so only the Ombak engine sounds. */
+const RAIN_ENABLED = false
+
+function densityFromVoices(voices: number): number {
+  return Math.min(1, Math.max(0, (voices - 2) / 10))
+}
+
+function ombakRootFromMidi(rootMidi: number): number {
+  return 19 + ((((rootMidi - 48) % 12) + 12) % 12)
+}
 
 export function createScapePlayer(
   ctx: AudioContext,
   output: AudioNode,
   scapes: { a: Scape; b: Scape },
-  options: { seed: number; speaker: boolean; onNote?: (e: NoteEvent) => void },
+  options: {
+    seed: number
+    speaker: boolean
+    onNote?: (e: NoteEvent) => void
+    destination?: DestinationId
+    arousal?: number
+    ombakBaseHz?: number
+  },
 ): ScapePlayer {
   let a = scapes.a
   let b = scapes.b
   let k = 0
-  // Pads → breath swell → layer bus. Unity unless the person opts in (AS-9).
+  // Ombak → breath swell → layer bus. Unity unless the person opts in (AS-9).
   const breath = ctx.createGain()
   breath.gain.value = 1
   breath.connect(output)
-  const padA: PadLayer = createPadLayer(ctx, breath, a.pad, {
-    layer: 'a',
-    seed: options.seed,
-    level: a.pad.level,
+
+  let lastScale = a.pad.scale
+  let lastDensity = densityFromVoices(a.pad.voices)
+  let lastRoot = ombakRootFromMidi(a.pad.rootMidi)
+
+  const ombak: OmbakLayer = createOmbakLayer(ctx, breath, {
+    rootMidi: lastRoot,
+    scale: lastScale,
+    ombakBaseHz: options.ombakBaseHz ?? 1.0,
+    density: lastDensity,
+    destination: options.destination ?? 'calm',
+    arousal: options.arousal ?? -0.2,
+    speaker: options.speaker,
+    seed: options.seed + 29,
     onNote: options.onNote,
   })
-  const padB: PadLayer = createPadLayer(ctx, breath, b.pad, {
-    layer: 'b',
-    seed: options.seed + 7,
-    level: 0,
-    onNote: options.onNote,
-  })
-  // Small speakers cannot play the C3 pad well; lift it an octave like the carrier.
-  if (options.speaker) {
-    padA.setTranspose(12)
-    padB.setTranspose(12)
-  }
-  const rain: RainLayer = createRainLayer(ctx, output, a.rain, { seed: options.seed + 13 })
+  const rain: RainLayer | null = RAIN_ENABLED ? createRainLayer(ctx, output, a.rain, { seed: options.seed + 13 }) : null
 
   function apply(seconds: number) {
-    const g = crossfade(k)
-    padA.setLevel(g.a * a.pad.level, seconds)
-    padB.setLevel(g.b * b.pad.level, seconds)
     const blended = blendScape(a, b, k)
-    rain.setParams(blended.rain, Math.max(seconds, 2))
+    const nextScale = blended.pad.scale
+    const nextDensity = densityFromVoices(blended.pad.voices)
+    const nextRoot = ombakRootFromMidi(blended.pad.rootMidi)
+    if (nextScale !== lastScale || nextDensity !== lastDensity || nextRoot !== lastRoot) {
+      lastScale = nextScale
+      lastDensity = nextDensity
+      lastRoot = nextRoot
+      ombak.update({ scale: nextScale, density: nextDensity, rootMidi: nextRoot })
+    }
+    rain?.setParams(blended.rain, Math.max(seconds, 2))
     return blended
   }
 
@@ -72,8 +95,6 @@ export function createScapePlayer(
     setScapes(nextA, nextB) {
       a = nextA
       b = nextB
-      padA.setParams(a.pad)
-      padB.setParams(b.pad)
       apply(1)
     },
     setBreathGain(gain, seconds) {
@@ -84,9 +105,8 @@ export function createScapePlayer(
       breath.gain.linearRampToValueAtTime(g, t + Math.max(0.05, seconds))
     },
     stop(fadeSeconds) {
-      padA.stop(fadeSeconds)
-      padB.stop(fadeSeconds)
-      rain.stop(fadeSeconds)
+      ombak.stop(fadeSeconds)
+      rain?.stop(fadeSeconds)
       setTimeout(() => {
         try {
           breath.disconnect()

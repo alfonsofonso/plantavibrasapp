@@ -1,28 +1,23 @@
 /**
- * Plantavibras sound engine (P1 rewrite).
+ * Plantavibras sound engine.
  *
  * Signal path, per §8 and the safety invariants:
  *
- *   ┌ per chain ─────────────┐   ┌ master bus (one per AudioContext) ──────────────────────────┐
- *   worklet → fade (× trim) ──┼─→ input → 20 Hz HP → 16 kHz LP → programme gain (−20 LUFS)
- *   test tone → panner ───────┤          → limiter → user gain → mute → destination
- *   pad / rain → layer bus ───┘
+ *   ┌ layer bus ────────┐   ┌ master bus (one per AudioContext) ──────────────────────────┐
+ *   ombak (etc.) ───────┼─→ layers → input → 20 Hz HP → 16 kHz LP → programme (−20 LUFS)
+ *                       │                   → limiter → user gain → mute → destination
  *
- * New layers (pad, rain, …) join the master input, i.e. before the high-pass.
+ * Texture/synthesis layers (Ombak, …) join `master.layers` before the high-pass.
  * The master bus is persistent, so mute and user gain hold across stop/start
  * and apply to everything.
  *
- * Lessons applied: each chain is retired with its own timer (chainRegistry);
- * no AudioContext exists until a user gesture calls start
- * (AS-11); hiding the app fades within 300 ms and suspends, never resuming on
- * its own (AS-7); binaural refuses to start unless headphones were detected
- * this session (AS-8, native detection since 9 Dec 2026); automatic tone writes go through the slew limiter (AS-4).
+ * Safety invariants kept: no AudioContext exists until a user gesture calls
+ * start/prepare (AS-11); hiding the app fades within 300 ms and suspends, never
+ * resuming on its own (AS-7); automatic tone writes go through the slew limiter (AS-4).
  */
 
-import { createChainRegistry, type Scheduler } from './chainRegistry'
 import { createTelemetryLimiter, GAIN_DB_PER_250MS, type ToneStep } from './dsp/slew'
 import {
-  BINAURAL_TRIM,
   clamp,
   dbToLinear,
   DEFAULT_TONE,
@@ -30,26 +25,16 @@ import {
   LOWPASS_HZ,
   MUTE_FADE_SECONDS,
   PROGRAMME_GAIN,
-  START_FADE_SECONDS,
   STOP_FADE_SECONDS,
-  TONE_GLIDE_SECONDS,
   USER_GAIN_DEFAULT_DB,
   USER_GAIN_MAX_DB,
   USER_GAIN_MIN_DB,
 } from './limits'
-import { clampTone, effectiveBeatHz, effectiveCarrierHz, type PlaybackMode, type Tone } from './tone'
-
-const PROCESSOR_NAME = 'binaural-processor'
-const WORKLET_PATH = 'audio/binaural-processor.js'
-
-interface Chain {
-  worklet: AudioWorkletNode
-  fade: GainNode
-}
+import { clampTone, type PlaybackMode, type Tone } from './tone'
 
 interface MasterBus {
   input: GainNode
-  /** Texture layers (pad, rain) join here; faded with play / pause. */
+  /** Synthesis layers (Ombak, …) join here; faded with play / pause. */
   layers: GainNode
   highpass: BiquadFilterNode
   lowpass: BiquadFilterNode
@@ -71,20 +56,20 @@ export interface SoundEngine {
   start(mode: PlaybackMode, tone?: Tone): Promise<void>
   /**
    * From a user gesture (AS-11), when the sound starts a little later (the
-   * trip's seed intro): wake the audio context and load the worklet. Silent.
+   * trip's seed intro): wake the audio context. Silent.
    */
   prepare(): Promise<void>
-  /** Fade out (default 300 ms) and release the chain. */
+  /** Fade out (default 300 ms) the layer bus. */
   stop(fadeSeconds?: number): void
   /** Fade ≤ 300 ms, then suspend the context. Never resumes by itself (AS-7). */
   suspend(): void
-  /** Deliberate change (user): short glide. */
+  /** Deliberate change (user). */
   setTone(tone: Tone): void
   /** Automatic change (trip, telemetry): slew-limited and reported (AS-4). */
   setAutoTone(tone: Tone, nowMs?: number): ToneStep
   setUserGainDb(db: number): void
   setMuted(muted: boolean): void
-  /** Where texture layers connect (before the master high-pass). Null before the first gesture. */
+  /** Where synthesis layers connect (before the master high-pass). Null before the first gesture. */
   layerOutput(): { context: AudioContext; node: AudioNode } | null
   /** Only native headphone detection may call this. In memory only (AS-8). */
   setHeadphonesVerified(verified: boolean): void
@@ -93,7 +78,6 @@ export interface SoundEngine {
 
 export interface EngineOptions {
   createContext?: () => AudioContext
-  scheduler?: Scheduler
   now?: () => number
 }
 
@@ -104,7 +88,7 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
 
   let context: AudioContext | null = null
   let master: MasterBus | null = null
-  let workletReady: Promise<void> | null = null
+  let playing = false
   let mode: PlaybackMode | null = null
   let headphonesVerified = false
   let muted = false
@@ -115,16 +99,6 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
   let starting: Promise<void> | null = null
   let suspendTimer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
-
-  const chains = createChainRegistry<Chain>({
-    scheduler: options.scheduler,
-    release(chain) {
-      chain.worklet.port.postMessage('stop')
-      chain.worklet.port.onmessage = null
-      chain.worklet.disconnect()
-      chain.fade.disconnect()
-    },
-  })
 
   function ensureContext(): AudioContext {
     if (disposed) throw new Error('The sound engine has been disposed.')
@@ -180,20 +154,6 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
     return { input, layers, highpass, lowpass, programme, limiter: limiterNode, userGain, mute }
   }
 
-  function loadWorklet(ctx: AudioContext): Promise<void> {
-    if (!ctx.audioWorklet) {
-      return Promise.reject(new Error('This browser cannot run the sound engine (no AudioWorklet).'))
-    }
-    if (!workletReady) {
-      const url = new URL(WORKLET_PATH, document.baseURI).href
-      workletReady = ctx.audioWorklet.addModule(url).catch((cause: unknown) => {
-        workletReady = null
-        throw cause
-      })
-    }
-    return workletReady
-  }
-
   async function resume(ctx: AudioContext) {
     if (suspendTimer) {
       clearTimeout(suspendTimer)
@@ -202,53 +162,15 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
     if (ctx.state !== 'running') await ctx.resume()
   }
 
-  function glide(chain: Chain, name: 'carrier' | 'beat', value: number, seconds: number) {
-    const param = chain.worklet.parameters.get(name)
-    if (!param || !context) return
-    const t = context.currentTime
-    const current = param.value
-    param.cancelScheduledValues(t)
-    param.setValueAtTime(current, t)
-    param.setTargetAtTime(value, t, seconds)
-  }
-
-  function applyTone(seconds = TONE_GLIDE_SECONDS) {
-    const chain = chains.active
-    if (!chain || !mode) return
-    glide(chain, 'carrier', effectiveCarrierHz(mode, tone.carrierHz), seconds)
-    glide(chain, 'beat', effectiveBeatHz(mode, tone.beatHz), seconds)
-  }
-
   async function doStart(nextMode: PlaybackMode, nextTone: Tone) {
     const ctx = ensureContext()
     await resume(ctx)
-    await loadWorklet(ctx)
     if (disposed || !master) return
-
-    // Starting again replaces the live chain; the old one fades on its own timer.
-    if (chains.active) stop()
 
     tone = clampTone(nextTone)
     mode = nextMode
     limiter = createTelemetryLimiter(tone, now())
-
-    const worklet = new AudioWorkletNode(ctx, PROCESSOR_NAME, {
-      numberOfInputs: 0,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-      processorOptions: { mode: nextMode },
-    })
-    const fade = ctx.createGain()
-    const t = ctx.currentTime
-    worklet.parameters.get('carrier')?.setValueAtTime(effectiveCarrierHz(nextMode, tone.carrierHz), t)
-    worklet.parameters.get('beat')?.setValueAtTime(effectiveBeatHz(nextMode, tone.beatHz), t)
-    const trim = nextMode === 'binaural' ? BINAURAL_TRIM : 1
-    fade.gain.setValueAtTime(0, t)
-    fade.gain.linearRampToValueAtTime(trim, t + START_FADE_SECONDS)
-
-    worklet.connect(fade)
-    fade.connect(master.input)
-    chains.activate({ worklet, fade })
+    playing = true
     rampLayers(1, 0.5)
   }
 
@@ -256,7 +178,6 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
     // ensureContext and ctx.resume() run synchronously inside the gesture.
     const ctx = ensureContext()
     await resume(ctx)
-    await loadWorklet(ctx)
   }
 
   async function start(nextMode: PlaybackMode, nextTone: Tone = tone) {
@@ -280,16 +201,10 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
   }
 
   function stop(fadeSeconds = STOP_FADE_SECONDS) {
-    const chain = chains.active
-    if (!chain || !context) return
+    if (!playing || !context) return
     const seconds = Math.max(0.01, fadeSeconds)
     rampLayers(0, seconds)
-    const t = context.currentTime
-    const gain = chain.fade.gain
-    gain.cancelScheduledValues(t)
-    gain.setValueAtTime(gain.value, t)
-    gain.linearRampToValueAtTime(0, t + seconds)
-    chains.retire(seconds * 1000)
+    playing = false
     mode = null
   }
 
@@ -308,13 +223,11 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
   function setTone(next: Tone) {
     tone = clampTone(next)
     limiter = createTelemetryLimiter(tone, now())
-    applyTone()
   }
 
   function setAutoTone(target: Tone, nowMs = now()): ToneStep {
     const step = limiter.step(clampTone(target), nowMs)
     tone = { carrierHz: step.carrierHz, beatHz: step.beatHz }
-    applyTone()
     if (step.clamped && nowMs - lastClampLog > 1000) {
       lastClampLog = nowMs
       console.info('[slew] automatic tone write clamped to the §8.6 rate limit')
@@ -349,19 +262,18 @@ export function createSoundEngine(options: EngineOptions = {}): SoundEngine {
     disposed = true
     if (suspendTimer) clearTimeout(suspendTimer)
     suspendTimer = null
-    chains.releaseAll()
+    playing = false
     mode = null
     headphonesVerified = false
     const ctx = context
     context = null
     master = null
-    workletReady = null
     if (ctx && ctx.state !== 'closed') await ctx.close()
   }
 
   return {
     get playing() {
-      return chains.active !== null
+      return playing
     },
     get mode() {
       return mode

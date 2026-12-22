@@ -16,11 +16,30 @@ import {
   type OmbakChordOptions,
   type OmbakNote,
 } from '../../scape/ombak'
+export interface NoteEvent {
+  /** Which layer emitted it ('a' = start scape, 'b' = destination). */
+  layer: 'a' | 'b'
+  voice: number
+  voices: number
+  midi: number
+  hz: number
+  velocity: number
+  /** Note length without the release, seconds. */
+  seconds: number
+  releaseSeconds: number
+  pan: number
+  /** Lowest and highest MIDI of the current scale range, for visuals. */
+  low: number
+  high: number
+  /** Layer level when the note was scheduled (0…1). */
+  gain: number
+}
 
 export interface OmbakLayerOptions extends OmbakChordOptions {
   destination?: DestinationId
   arousal?: number
   seed?: number
+  onNote?: (e: NoteEvent) => void
 }
 
 export interface OmbakLayer {
@@ -116,7 +135,12 @@ export function createOmbakLayer(
     }, fadeSeconds * 1000 + 120)
   }
 
-  function scheduleNote(note: OmbakNote, start: number, isDrone: boolean) {
+  function scheduleNote(
+    note: OmbakNote,
+    start: number,
+    isDrone: boolean,
+    cloudMeta?: { voice: number; voices: number; low: number; high: number },
+  ) {
     if (stopped) return
     const env = envelopeFor(opts.destination ?? 'calm', opts.arousal ?? -0.2)
     const oscL = ctx.createOscillator()
@@ -189,6 +213,27 @@ export function createOmbakLayer(
           // Ya desconectado
         }
       }
+
+      if (opts.onNote && cloudMeta) {
+        const event: NoteEvent = {
+          layer: 'a',
+          voice: cloudMeta.voice,
+          voices: cloudMeta.voices,
+          midi: note.midi,
+          hz: note.hz,
+          velocity: vel,
+          seconds: len,
+          releaseSeconds: r,
+          pan: (rng() * 2 - 1) * note.spread,
+          low: cloudMeta.low,
+          high: cloudMeta.high,
+          gain: Math.min(1, note.gain * 2),
+        }
+        const delayMs = Math.max(0, (start - ctx.currentTime) * 1000)
+        setTimeout(() => {
+          if (!stopped) opts.onNote?.(event)
+        }, delayMs)
+      }
     }
   }
 
@@ -204,6 +249,8 @@ export function createOmbakLayer(
     }
 
     const clouds = notes.filter((n) => n.instrument === 'medios' || n.instrument === 'agudos')
+    const low = clouds.length ? Math.min(...clouds.map((n) => n.midi)) : 48
+    const high = clouds.length ? Math.max(...clouds.map((n) => n.midi)) : 84
     const env = envelopeFor(opts.destination ?? 'calm', opts.arousal ?? -0.2)
     clouds.forEach((n, idx) => {
       const stagger = (idx / Math.max(1, clouds.length)) * env.noteSec * 0.65
@@ -215,18 +262,20 @@ export function createOmbakLayer(
       const cur = ctx.currentTime
       const horizon = cur + LOOKAHEAD_S
       const curEnv = envelopeFor(opts.destination ?? 'calm', opts.arousal ?? -0.2)
-      for (const n of clouds) {
+      clouds.forEach((n, idx) => {
         let nextT = cloudNext.get(n.id) ?? cur + 0.05
         if (nextT < cur) nextT = cur + 0.05
         if (nextT <= horizon) {
           const isRest = rng() < curEnv.restProb
-          if (!isRest) scheduleNote(n, nextT, false)
+          if (!isRest) {
+            scheduleNote(n, nextT, false, { voice: idx, voices: Math.max(1, clouds.length), low, high })
+          }
           const gap = isRest
             ? curEnv.noteSec * (0.4 + rng() * 0.7)
             : curEnv.noteSec * (0.75 + rng() * 0.5)
           cloudNext.set(n.id, nextT + gap)
         }
-      }
+      })
     }, TICK_MS)
   }
 

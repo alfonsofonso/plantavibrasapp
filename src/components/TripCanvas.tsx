@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { NoteEvent } from '../audio/layers/padLayer'
+import type { NoteEvent } from '../audio/layers/ombakLayer'
 import type { Quadrant } from '../checkin/scoring'
 import type { Scape } from '../scape/scape'
 import { createTripVisuals, type TripVisuals } from '../trip/tripVisuals'

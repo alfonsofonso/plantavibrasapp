@@ -101,6 +101,7 @@ export const en = {
     nowhere: 'Nowhere',
     next: 'Next',
     skip: 'Skip',
+    answerLater: 'Answer later',
     tapAll: 'Tap all that apply.',
     minutes: (m: number) => `${m} min`,
     heartbeats: 'Hand on your chest: count heartbeats for 10 s',

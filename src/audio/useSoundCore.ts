@@ -5,7 +5,7 @@ import { toneForPoint, type PlaybackMode, type Tone } from './tone'
 import { ease, positionAt, type TripPlan, type TripPosition } from '../trip/tripPlan'
 import { blendScape, type Scape } from '../scape/scape'
 import { createScapePlayer, type ScapePlayer } from './layers/scapePlayer'
-import type { NoteEvent } from './layers/padLayer'
+import type { NoteEvent } from './layers/ombakLayer'
 import { breathAt, createPacerPlan, stepSwellDepth, swellGain, BREATH_SWELL_MAX_DB, type BreathState, type PacerPlan } from '../breath/pacer'
 import {
   createSessionClock,

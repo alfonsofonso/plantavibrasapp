@@ -30,7 +30,7 @@
  */
 
 import * as THREE from 'three'
-import type { NoteEvent } from '../audio/layers/padLayer'
+import type { NoteEvent } from '../audio/layers/ombakLayer'
 import { mulberry32 } from '../scape/random'
 import { allowed, bloomAt, grownAt, growPlan, leafBranch, type Branch, type GardenForm } from './garden'
 import {
