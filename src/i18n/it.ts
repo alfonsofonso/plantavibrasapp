@@ -91,6 +91,7 @@ export const it: Strings = {
     nowhere: 'Da nessuna parte',
     next: 'Avanti',
     skip: 'Salta',
+    answerLater: 'Rispondi più tardi',
     tapAll: 'Puoi sceglierne più di uno.',
     minutes: (m) => `${m} min`,
     heartbeats: 'Mano sul petto: conta i battiti per 10 s',

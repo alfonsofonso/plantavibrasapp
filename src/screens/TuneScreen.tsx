@@ -78,10 +78,16 @@ export function TuneScreen({ savedProfile, onDone, onCancel }: TuneScreenProps) 
     }, LEAVE_MS)
   }
 
-  function finish(d: Draft = draft, p: Profile = profile) {
+  function finish(d: Draft = draft, p: Profile = profile, saveUnansweredProfile = askProfile) {
     const answered = Object.values(p).some((v) => v !== undefined)
-    const merged = answered || askProfile ? { ...(savedProfile ?? {}), ...p } : null
+    const merged = answered || saveUnansweredProfile ? { ...(savedProfile ?? {}), ...p } : null
     leave(() => onDone(scoreCheckIn(fillSkipped(d)), merged))
+  }
+
+  /** Answer later (skip all): finish now using defaults for every remaining tuner. */
+  function answerLater() {
+    if (leaving) return
+    finish(draft, profile, false)
   }
 
   function next() {
@@ -170,6 +176,11 @@ export function TuneScreen({ savedProfile, onDone, onCancel }: TuneScreenProps) 
           <button type="button" className="pv-quiet" onClick={skip}>
             {t.tune.skip}
           </button>
+          {!last && (
+            <button type="button" className="pv-quiet" onClick={answerLater}>
+              {t.tune.answerLater}
+            </button>
+          )}
           <button type="button" className="pv-link" onClick={onCancel}>
             {t.common.cancel}
           </button>

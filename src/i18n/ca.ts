@@ -91,6 +91,7 @@ export const ca: Strings = {
     nowhere: 'Enlloc',
     next: 'Següent',
     skip: 'Salta',
+    answerLater: 'Respondre més tard',
     tapAll: "Pots triar-ne més d'un.",
     minutes: (m) => `${m} min`,
     heartbeats: 'Mà al pit: compta els batecs durant 10 s',

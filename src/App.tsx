@@ -1,16 +1,14 @@
 import { useCallback, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { toneForPoint, type AffectPoint } from './audio/tone.ts'
-import { withRoute, type CheckInResult, type SessionMinutes } from './checkin/scoring.ts'
+import { fillSkipped, scoreCheckIn, withRoute, type CheckInResult, type SessionMinutes } from './checkin/scoring.ts'
 import { loadProfile, saveProfile, heavyScreen, type Profile } from './checkin/profile.ts'
 import { Aura } from './components/Aura.tsx'
-import { Wordmark } from './components/Wordmark.tsx'
 import { TuneScreen } from './screens/TuneScreen.tsx'
 import { CheckInSummary } from './screens/CheckInSummary.tsx'
 import { ListenScreen } from './screens/ListenScreen.tsx'
 import { createPacerPlan, pacerRecommended } from './breath/pacer.ts'
 import { RecheckScreen } from './screens/RecheckScreen.tsx'
-import { SafetyScreen } from './screens/SafetyScreen.tsx'
 import { HomeScreen } from './screens/HomeScreen.tsx'
 import { LabScreen } from './screens/LabScreen.tsx'
 import { ForestScreen } from './screens/ForestScreen.tsx'
@@ -124,13 +122,14 @@ export default function App() {
     })
   }
 
-  /** Vibrate: reuse the last check-in (via the summary, to pick a length), or tune first if there is none. */
+  /** Vibrate: reuse the last check-in, or synthesize default answers if the user hasn't tuned yet (never asks questions). */
   function vibrate(result: CheckInResult | null = checkIn, id: string | null = entryId) {
-    if (!result) return restart()
+    const resolved = result ?? scoreCheckIn(fillSkipped({}))
+    const resolvedId = result ? id : null
     withTransition(() => {
-      setCheckIn(result)
-      setEntryId(id)
-      buildScapes(result)
+      setCheckIn(resolved)
+      setEntryId(resolvedId)
+      buildScapes(resolved)
       setPickRoute(true)
       setRound((r) => r + 1)
       setStageNow('summary')
@@ -178,7 +177,7 @@ export default function App() {
     </button>
   )
 
-  if (stage === 'forest' && firstListen.done) {
+  if (stage === 'forest') {
     return (
       <Aura>
         {mockToggle}
@@ -187,7 +186,7 @@ export default function App() {
     )
   }
 
-  if (stage === 'lab' && firstListen.done) {
+  if (stage === 'lab') {
     return (
       <Aura>
         {mockToggle}
@@ -208,7 +207,7 @@ export default function App() {
     )
   }
 
-  if (stage === 'home' || !firstListen.done) {
+  if (stage === 'home') {
     return (
       <Aura>
         <HomeScreen
@@ -228,14 +227,6 @@ export default function App() {
               </span>
               <LangToggle />
             </header>
-          }
-          gate={
-            firstListen.done ? undefined : (
-              <div className="first-launch">
-                <Wordmark />
-                <SafetyScreen onAccept={() => setFirstListen(saveFirstListen(firstListen.gainDb))} />
-              </div>
-            )
           }
         />
       </Aura>
@@ -273,20 +264,22 @@ export default function App() {
         }}
         look={look}
         destinationLabel={destLabel}
-        onSessionEnd={(picture, recorded) =>
-          entryId &&
-          setHistory((h) =>
-            addTrip(
-              h,
-              entryId,
+        onSessionEnd={(picture, recorded) => {
+          const id = entryId ?? checkIn.completedAt
+          if (!entryId) setEntryId(id)
+          setHistory((h) => {
+            const base = h.some((e) => e.id === id) ? h : addCheckIn(h, checkIn)
+            return addTrip(
+              base,
+              id,
               new Date(),
               undefined,
               pickRoute ? { start: checkIn.start, goal: checkIn.destination.point } : undefined,
               // The plant this trip grew, for My forest.
               picture ? { seed: look.seed, ...plantLookFrom(picture), shape: { ...planned, ...recorded } } : undefined,
-            ),
-          )
-        }
+            )
+          })
+        }}
         onArrive={() => setStage('recheck')}
         onHome={goHome}
         initialGainDb={firstListen.gainDb}
