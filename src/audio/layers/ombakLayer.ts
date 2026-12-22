@@ -1,5 +1,9 @@
 /**
  * Reproductor Web Audio API para la arquitectura Resonancia Somática / Ombak.
+ *
+ * - `subs` y `bajos`: drones estéreo continuos (pares de senoidales f ± Ombak/2).
+ * - `medios` y `agudos`: nubes evolutivas con ADSR, dinámicas, silencios y
+ *   armónico superior suave (2ª octava) guiados por `destination` y `arousal`.
  */
 
 import type { DestinationId } from '../../checkin/scoring'
@@ -20,8 +24,11 @@ export interface OmbakLayerOptions extends OmbakChordOptions {
 }
 
 export interface OmbakLayer {
+  /** Actualiza notas, escala, densidad u Ombak en caliente. */
   update(options: Partial<OmbakLayerOptions>): void
+  /** Ajusta la ganancia de un instrumento individual (0…1). */
   setInstrumentGain(id: InstrumentId, gain: number): void
+  /** Fade out suave y liberación de recursos. */
   stop(fadeSeconds?: number): void
 }
 
@@ -59,6 +66,7 @@ export function createOmbakLayer(
   const cloudNext = new Map<string, number>()
   const drones: DroneHandle[] = []
 
+  // Bus maestro de la capa con fade-in suave
   const master = ctx.createGain()
   const now = ctx.currentTime
   master.gain.setValueAtTime(0, now)

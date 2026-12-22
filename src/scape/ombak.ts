@@ -1,5 +1,13 @@
 /**
  * Resonancia Somática / Ombak — Modelo puro y determinista.
+ *
+ * 4 instrumentos estéreo basados en pares de ondas senoidales (f ± Ombak/2):
+ *   - subs   (20–60 Hz)     : 1 nota (fundamental)
+ *   - bajos  (50–120 Hz)    : 2 notas (fundamental y quinta)
+ *   - medios (100–450 Hz)   : 2–8 notas según densidad
+ *   - agudos (300–1400 Hz)  : todas las notas de la escala elegida (hasta 12)
+ *
+ * Sin exclusión de 4–8 Hz por ahora. Todo cuantizado a 12-TET (extensible).
  */
 
 import type { DestinationId } from '../checkin/scoring'
@@ -14,8 +22,11 @@ export interface InstrumentSpec {
   id: InstrumentId
   minHz: number
   maxHz: number
+  /** Ganancia base antes del master, decreciente en agudos. */
   maxGain: number
+  /** Apertura estéreo del par de senoidales (0 = centro, 1 = L/R completo). */
   spread: number
+  /** Intervalos fijos en semitonos (para `subs`, `bajos` y `medios`). */
   offsets?: readonly number[]
 }
 
@@ -26,7 +37,7 @@ export const INSTRUMENT_SPECS: Record<InstrumentId, InstrumentSpec> = {
     maxHz: 60,
     maxGain: 1.0,
     spread: 0.25,
-    offsets: [0],
+    offsets: [0], // Siempre 1 nota: fundamental
   },
   bajos: {
     id: 'bajos',
@@ -34,7 +45,7 @@ export const INSTRUMENT_SPECS: Record<InstrumentId, InstrumentSpec> = {
     maxHz: 120,
     maxGain: 0.65,
     spread: 0.45,
-    offsets: [0, 7],
+    offsets: [0, 7], // Siempre 2 notas: fundamental y quinta
   },
   medios: {
     id: 'medios',
@@ -42,7 +53,7 @@ export const INSTRUMENT_SPECS: Record<InstrumentId, InstrumentSpec> = {
     maxHz: 450,
     maxGain: 0.28,
     spread: 0.75,
-    offsets: [0, 2, 4, 7, 9, 12, 14, 16],
+    offsets: [0, 2, 4, 7, 9, 12, 14, 16], // 2–8 notas según densidad
   },
   agudos: {
     id: 'agudos',
@@ -50,9 +61,11 @@ export const INSTRUMENT_SPECS: Record<InstrumentId, InstrumentSpec> = {
     maxHz: 1400,
     maxGain: 0.24,
     spread: 0.95,
+    // Las notas vienen de la escala elegida en `SCALES[scaleName]` (hasta 12)
   },
 }
 
+/** Perfiles base de ADSR, duración, silencios y armónicos superiores según destination. */
 export interface EnvelopeParams {
   noteSec: number
   attack: number
@@ -85,22 +98,35 @@ export interface OmbakNote {
 }
 
 export interface OmbakChordOptions {
+  /** Nota fundamental en `subs` (MIDI 16–34, por defecto G0 = 19 ≈ 24.5 Hz). */
   rootMidi?: number
+  /** Escala para el instrumento `agudos` (hasta 12 notas). */
   scale?: ScaleName
+  /** Ritmo base del Ombak en Hz (0.1–8+ Hz). */
   ombakBaseHz?: number
+  /** 0…1: controla la densidad de `medios` (2 a 8 notas). */
   density?: number
+  /** Si true (modo altavoz), eleva las notas subs/bajos para ser audibles. */
   speaker?: boolean
+  /** Sistema de afinación (12-TET por ahora). */
   tuning?: TuningSystem
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
+/**
+ * Atenuación de confort suave por encima de 180 Hz: tilt = (180 / f)^0.45
+ * para mantener los agudos presentes y dulces sin pitidos molestos.
+ */
 export function comfortGainForHz(hz: number, maxGain: number): number {
   const safeHz = Math.max(20, hz)
   const tilt = safeHz <= 180 ? 1 : (180 / safeHz) ** 0.45
   return Math.min(maxGain, maxGain * tilt)
 }
 
+/**
+ * Ajusta una nota relativa a `rootMidi` a la octava adecuada dentro de [minHz, maxHz].
+ */
 export function consonantNote(
   rootMidi: number,
   semitoneOffset: number,
@@ -123,6 +149,9 @@ export function consonantNote(
   return { midi, hz: clamp(hz, minHz, maxHz) }
 }
 
+/**
+ * Combina el perfil base de `destination` con `arousal` (−1 reposo … +1 activo).
+ */
 export function envelopeFor(destination: DestinationId, arousal: number): EnvelopeParams {
   const base = DESTINATION_PROFILES[destination] ?? DESTINATION_PROFILES.calm
   const aNorm = (clamp(arousal, -1, 1) + 1) / 2
@@ -138,6 +167,9 @@ export function envelopeFor(destination: DestinationId, arousal: number): Envelo
   }
 }
 
+/**
+ * Construye el mapa completo de notas estéreo con sus pares L/R (f ± Ombak/2).
+ */
 export function buildOmbakChord(options: OmbakChordOptions = {}): OmbakNote[] {
   const rootMidi = Math.round(clamp(options.rootMidi ?? 19, 12, 48))
   const scaleName = options.scale ?? 'pentatonicmajor'
@@ -145,14 +177,14 @@ export function buildOmbakChord(options: OmbakChordOptions = {}): OmbakNote[] {
   const density = clamp(options.density ?? 0.5, 0, 1)
   const speaker = Boolean(options.speaker)
 
-  const mediosCount = Math.round(2 + density * 6)
+  const mediosCount = Math.round(2 + density * 6) // 2–8
   const scaleOffsets = (SCALES[scaleName] ?? SCALES.pentatonicmajor).slice(0, 12)
 
   const plan: { id: InstrumentId; offsets: readonly number[] }[] = [
-    { id: 'subs', offsets: INSTRUMENT_SPECS.subs.offsets! },
-    { id: 'bajos', offsets: INSTRUMENT_SPECS.bajos.offsets! },
-    { id: 'medios', offsets: INSTRUMENT_SPECS.medios.offsets!.slice(0, mediosCount) },
-    { id: 'agudos', offsets: scaleOffsets },
+    { id: 'subs', offsets: INSTRUMENT_SPECS.subs.offsets! }, // 1
+    { id: 'bajos', offsets: INSTRUMENT_SPECS.bajos.offsets! }, // 2
+    { id: 'medios', offsets: INSTRUMENT_SPECS.medios.offsets!.slice(0, mediosCount) }, // 2–8
+    { id: 'agudos', offsets: scaleOffsets }, // hasta 12
   ]
 
   const notes: OmbakNote[] = []
@@ -162,6 +194,7 @@ export function buildOmbakChord(options: OmbakChordOptions = {}): OmbakNote[] {
     for (let i = 0; i < count; i++) {
       const { midi, hz } = consonantNote(rootMidi, offsets[i], spec, speaker)
 
+      // Multiplicadores rítmicos de Ombak (provisionales)
       let multiplier = 1
       if (id === 'bajos' && i === count - 1) multiplier = 2
       else if (id === 'medios') multiplier = i % 3 === 2 ? 2 : 1
