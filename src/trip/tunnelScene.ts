@@ -17,7 +17,7 @@
  */
 
 import * as THREE from 'three'
-import type { NoteEvent } from '../audio/layers/padLayer'
+import type { NoteEvent } from '../audio/layers/ombakLayer'
 import type { AffectPoint } from '../audio/tone'
 import { mulberry32 } from '../scape/random'
 import { MAX_EVENTS_PER_SECOND, MIN_FADE_IN_SECONDS, createRateLimiter, type VisualParams } from './visualMap'

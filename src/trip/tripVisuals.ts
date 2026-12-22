@@ -17,7 +17,7 @@
  * sound through src/wiring/picture.ts.
  */
 
-import type { NoteEvent } from '../audio/layers/padLayer'
+import type { NoteEvent } from '../audio/layers/ombakLayer'
 import { mulberry32 } from '../scape/random'
 import {
   createRateLimiter,

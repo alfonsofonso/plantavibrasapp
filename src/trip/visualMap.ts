@@ -9,7 +9,7 @@
  * with a ≥ 400 ms fade, and the audio beat never drives a visual pulse.
  */
 
-import type { NoteEvent } from '../audio/layers/padLayer'
+import type { NoteEvent } from '../audio/layers/ombakLayer'
 import type { Scape } from '../scape/scape'
 import { pictureFromScape } from '../wiring/apply'
 import { PICTURE } from '../wiring/picture'

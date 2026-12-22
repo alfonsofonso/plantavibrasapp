@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { NoteEvent } from '../audio/layers/padLayer'
+import type { NoteEvent } from '../audio/layers/ombakLayer'
 import type { AffectPoint } from '../audio/tone'
 import { quadrantOf, type Quadrant } from '../checkin/scoring'
 import type { Scape } from '../scape/scape'
