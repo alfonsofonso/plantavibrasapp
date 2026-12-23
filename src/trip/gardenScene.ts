@@ -376,7 +376,9 @@ export function createGardenScene(canvas: HTMLCanvasElement, options: GardenOpti
     orbit += dt * pace * look.gardenOrbitHz * Math.PI * 2
     sunAngle += dt * pace * look.gardenLightTurn
     pollenRise += dt * pace * look.gardenPollenDrift
-    shown += (progress - shown) * Math.min(dt * 2, 1)
+    // Keep the plant underground while the seed intro runs, even though sound already started.
+    const targetProgress = seedAt !== null ? 0 : progress
+    shown += (targetProgress - shown) * Math.min(dt * 2, 1)
     const flutter = look.gardenFlutter * motion
 
     // Branches, parents first (growPlan's order).
@@ -633,7 +635,7 @@ export function createGardenScene(canvas: HTMLCanvasElement, options: GardenOpti
       if (at === null) seedMesh.pose(null)
     },
     note(e) {
-      if (!playing || !allow(time)) return
+      if (!playing || seedAt !== null || !allow(time)) return
       const range = Math.max(1, e.high - e.low)
       const id = leafBranch(heights.slice(0, heightCount), Math.min(1, Math.max(0, (e.midi - e.low) / range)))
       if (id === null) return

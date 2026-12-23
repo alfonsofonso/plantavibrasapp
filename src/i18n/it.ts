@@ -1,5 +1,16 @@
 import type { Strings } from './en'
 
+const durationIt = (m: number) => {
+  if (m === 0) return 'Infinito'
+  if (m < 1) return `${Math.round(m * 60)} s`
+  if (m >= 1440) {
+    const d = Math.round(m / 1440)
+    return `${d} ${d === 1 ? 'giorno' : 'giorni'}`
+  }
+  if (m >= 60 && m % 60 === 0) return `${m / 60} h`
+  return `${m} min`
+}
+
 /** Italian. Informal "tu"; states as nouns and gender-free phrasings where possible. */
 export const it: Strings = {
   locale: 'it-IT',
@@ -93,7 +104,7 @@ export const it: Strings = {
     skip: 'Salta',
     answerLater: 'Rispondi più tardi',
     tapAll: 'Puoi sceglierne più di uno.',
-    minutes: (m) => `${m} min`,
+    minutes: (m) => durationIt(m),
     heartbeats: 'Mano sul petto: conta i battiti per 10 s',
     perMinute: (n) => `${n} al minuto`,
     caffeine: 'Caffè, tè o mate finora?',
@@ -130,7 +141,7 @@ export const it: Strings = {
   },
 
   summary: {
-    title: (minutes, dest) => `${minutes} minuti verso ${dest}`,
+    title: (minutes, dest) => (minutes === 0 ? `Viaggio infinito verso ${dest}` : `${durationIt(minutes)} verso ${dest}`),
     line: (weather, knots, landscape) => `${weather} dentro, ${knots} → ${landscape}`,
     now: (state) => `Ora: ${state}`,
     variables: 'Variabili',
@@ -176,7 +187,7 @@ export const it: Strings = {
     beat: 'Battimento',
     carrier: (hz) => `portante ${hz} Hz`,
     left: (time) => `mancano ${time}`,
-    planned: (minutes, dest) => `Viaggio di ${minutes} minuti verso ${dest}`,
+    planned: (minutes, dest) => (minutes === 0 ? `Viaggio infinito verso ${dest}` : `Viaggio di ${durationIt(minutes)} verso ${dest}`),
     mute: 'Muto',
     unmute: 'Audio',
     level: 'Volume',
@@ -193,7 +204,7 @@ export const it: Strings = {
   },
 
   recheck: {
-    after: (minutes, dest) => `Dopo ${minutes} min verso ${dest}`,
+    after: (minutes, dest) => (minutes === 0 ? `Dopo il viaggio verso ${dest}` : `Dopo ${durationIt(minutes)} verso ${dest}`),
     where: 'Dove sei ora?',
     legend: "Anello: la partenza. Turchese: l'obiettivo. Lime: tu, ora.",
     touch: 'Tocca la mappa dove senti di essere. Trascina per regolare.',

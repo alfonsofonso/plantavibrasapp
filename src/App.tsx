@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { toneForPoint, type AffectPoint } from './audio/tone.ts'
+import { playButtonTick } from './audio/uiSounds.ts'
 import { fillSkipped, scoreCheckIn, withRoute, type CheckInResult, type SessionMinutes } from './checkin/scoring.ts'
 import { loadProfile, saveProfile, heavyScreen, type Profile } from './checkin/profile.ts'
 import { Aura } from './components/Aura.tsx'
@@ -76,6 +77,18 @@ const MOCKS: { label: string; make: () => HistoryEntry[] | null }[] = [
 
 export default function App() {
   const t = useT()
+
+  // Subtle tactile tic on every enabled button click across the app.
+  useEffect(() => {
+    function onPointerClick(e: MouseEvent) {
+      const target = e.target as Element | null
+      const btn = target?.closest('button')
+      if (!btn || btn.disabled) return
+      playButtonTick()
+    }
+    document.addEventListener('click', onPointerClick, true)
+    return () => document.removeEventListener('click', onPointerClick, true)
+  }, [])
   const [firstListen, setFirstListen] = useState<FirstListen>(() => loadFirstListen())
   const [stage, setStageNow] = useState<Stage>('home')
   const setStage = (next: Stage) => withTransition(() => setStageNow(next))
@@ -316,7 +329,7 @@ export default function App() {
   return (
     <Aura quadrant={stage === 'summary' && checkIn ? checkIn.startQuadrant : undefined}>
       <header className="home-top">
-        <span className="pv-label">{stage === 'recheck' ? t.common.arrived : t.common.tune}</span>
+        <span className="pv-label">{stage === 'recheck' ? t.common.arrived : ''}</span>
         <span className="home-top-actions">
           {stage !== 'recheck' && (
             <button type="button" className="pv-quiet" onClick={goHome}>

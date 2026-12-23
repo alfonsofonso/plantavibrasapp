@@ -41,7 +41,7 @@ export function plannedShape(start: AffectPoint, goal: AffectPoint, minutes: num
   const shape: TripShape = {
     moveV: clamp(goal.valence - start.valence, -2, 2),
     moveA: clamp(goal.arousal - start.arousal, -2, 2),
-    minutes: clamp(minutes, 1, 60),
+    minutes: minutes === 0 ? 60 : clamp(minutes, 1, 60),
   }
   if (breathBpm && Number.isFinite(breathBpm)) shape.breathBpm = clamp(breathBpm, 2, 40)
   return shape

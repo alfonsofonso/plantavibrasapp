@@ -90,7 +90,13 @@ export interface SoundPlan {
 export function useSoundCore(initialGainDb: number, plan?: SoundPlan): SoundCore {
   const engineRef = useRef<SoundEngine | null>(null)
   const [clock] = useState<SessionClock>(() =>
-    createSessionClock(plan ? { durationSeconds: plan.minutes * 60 } : undefined),
+    createSessionClock(
+      plan
+        ? plan.minutes === 0
+          ? { infinite: true, hardStop: false }
+          : { durationSeconds: Math.round(plan.minutes * 60), hardStop: false }
+        : undefined,
+    ),
   )
 
   const [playing, setPlaying] = useState(false)
@@ -151,13 +157,23 @@ export function useSoundCore(initialGainDb: number, plan?: SoundPlan): SoundCore
     handledState.current = snapshot.state
     const current = engineRef.current
     if (snapshot.state === 'fading') {
-      current?.stop(Math.max(1, snapshot.remainingSeconds))
+      if (snapshot.hardStopApplied) {
+        current?.stop(Math.max(1, snapshot.remainingSeconds))
+      } else {
+        // Normal end: fade out Ombak smoothly while rain keeps playing until Finalizar.
+        playerRef.current?.fadeOutOmbak(Math.max(1, snapshot.remainingSeconds))
+      }
       setPlaying(false)
       setNotice(snapshot.hardStopApplied ? 'Sixty minutes reached. Fading out.' : 'Session ending. Fading out.')
     } else if (snapshot.state === 'ended') {
-      current?.stop()
-      playerRef.current?.stop(0.3)
-      playerRef.current = null
+      if (snapshot.hardStopApplied) {
+        current?.stop()
+        playerRef.current?.stop(0.3)
+        playerRef.current = null
+      } else {
+        // Ensure Ombak has stopped; rain stays running until Finalizar unmounts the screen.
+        playerRef.current?.fadeOutOmbak(0.3)
+      }
       setPlaying(false)
       setNotice(
         snapshot.hardStopApplied
@@ -248,6 +264,8 @@ export function useSoundCore(initialGainDb: number, plan?: SoundPlan): SoundCore
       return
     }
     if (snapshot.state === 'ended') {
+      playerRef.current?.stop(0.1)
+      playerRef.current = null
       clock.restart()
       handledState.current = 'running'
     } else if (snapshot.state === 'idle') {

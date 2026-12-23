@@ -8,22 +8,23 @@ import listenSrc from '../screens/ListenScreen.tsx?raw'
 const press = (now = 0, garden = true, reduced = false) => ({ type: 'press' as const, now, garden, reduced })
 
 describe('seed intro: states', () => {
-  it('garden: silent seed first, the sound only when the timeline ends', () => {
+  it('garden: sound starts immediately on press while the seed animation runs', () => {
     const seed = introNext(INTRO_READY, press(1000))
     expect(seed.stage).toBe('seed')
-    expect(startsSound(INTRO_READY, seed)).toBe(false)
+    expect(startsSound(INTRO_READY, seed)).toBe(true)
     const mid = introNext(seed, { type: 'tick', now: 1000 + (introSeconds(false) - 0.1) * 1000 })
     expect(mid.stage).toBe('seed')
+    expect(startsSound(seed, mid)).toBe(false)
     const end = introNext(mid, { type: 'tick', now: 1000 + introSeconds(false) * 1000 })
     expect(end.stage).toBe('sound')
-    expect(startsSound(mid, end)).toBe(true)
+    expect(startsSound(mid, end)).toBe(false)
   })
 
-  it('a tap skips straight to the sound; other views have no intro', () => {
+  it('a tap skips the seed animation without restarting sound; other views have no intro', () => {
     const seed = introNext(INTRO_READY, press())
     const skipped = introNext(seed, { type: 'skip' })
     expect(skipped.stage).toBe('sound')
-    expect(startsSound(seed, skipped)).toBe(true)
+    expect(startsSound(seed, skipped)).toBe(false)
     const planets = introNext(INTRO_READY, press(0, false))
     expect(planets.stage).toBe('sound')
     expect(startsSound(INTRO_READY, planets)).toBe(true)
@@ -106,13 +107,11 @@ describe('seed intro: the fall', () => {
 })
 
 describe('seed intro: the trip screen', () => {
-  it('first play on the garden wakes the audio silently and starts the intro, not the clock', () => {
+  it('first play starts the sound immediately inside advanceIntro while the seed intro runs', () => {
     const press = listenSrc.slice(listenSrc.indexOf("introRef.current.stage === 'ready'"))
     const branch = press.slice(0, press.indexOf('} else {'))
-    expect(branch).toContain('core.prepare()')
     expect(branch).toContain("advanceIntro({ type: 'press'")
-    expect(branch).not.toContain('core.play()')
-    // The sound (and with it the session clock) starts only on the intro's last step.
+    expect(branch).not.toContain('core.prepare()')
     expect(listenSrc).toMatch(/if \(startsSound\(before, after\)\) void playRef\.current\(\)/)
     expect(listenSrc).toContain("advanceIntro({ type: 'skip' })")
   })

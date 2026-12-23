@@ -1,11 +1,9 @@
 /**
  * Session timing (§8.2, AS-10, AS-11).
  *
- * 20-minute default length, a 20-second fade to silence at the end of the
- * selected duration, a soft prompt at 40 minutes, and a hard fade-out and stop
- * at 60 minutes regardless of the user's setting. Time is injected so the
- * clock can be tested without waiting an hour (AS-10's acceptance is a
- * clock-injected test).
+ * Defaults to 20 minutes with a 20-second fade (scaled down for sub-minute
+ * sessions like 10 s), a soft prompt at 40 minutes, and an optional 60-minute
+ * hard stop (default on) or extended/infinite durations when requested.
  */
 
 export const DEFAULT_SESSION_SECONDS = 20 * 60
@@ -20,7 +18,7 @@ export interface SessionSnapshot {
   state: SessionState
   /** Seconds since the session began, frozen once it has ended. */
   elapsedSeconds: number
-  /** Effective end of the session (selected duration, capped at 60 min). */
+  /** Effective end of the session (Infinity for infinite sessions). */
   endSeconds: number
   remainingSeconds: number
   /** 1 at full level, 0 at silence; only falls during the end fade. */
@@ -46,19 +44,25 @@ function clamp(value: number, min: number, max: number) {
 
 export function createSessionClock(options?: {
   durationSeconds?: number
+  /** Enforce the 60-minute hard stop (default true). */
+  hardStop?: boolean
+  /** Never auto-end (infinite session). */
+  infinite?: boolean
   now?: () => number
 }): SessionClock {
   const now = options?.now ?? (() => Date.now())
-  let durationSeconds = clamp(
-    options?.durationSeconds ?? DEFAULT_SESSION_SECONDS,
-    1,
-    HARD_STOP_SECONDS,
-  )
+  const hardStop = options?.hardStop ?? true
+  const maxSeconds = hardStop ? HARD_STOP_SECONDS : Number.MAX_SAFE_INTEGER
+  let infinite = Boolean(options?.infinite)
+  let durationSeconds = infinite
+    ? Infinity
+    : clamp(options?.durationSeconds ?? DEFAULT_SESSION_SECONDS, 1, maxSeconds)
   let startedAt: number | null = null
   let frozenElapsed: number | null = null
 
   function endSecondsFor() {
-    return Math.min(durationSeconds, HARD_STOP_SECONDS)
+    if (infinite) return Infinity
+    return hardStop ? Math.min(durationSeconds, HARD_STOP_SECONDS) : durationSeconds
   }
 
   function elapsedSeconds() {
@@ -74,7 +78,20 @@ export function createSessionClock(options?: {
   function snapshot(): SessionSnapshot {
     const elapsed = elapsedSeconds()
     const endSeconds = endSecondsFor()
-    const fadeStart = Math.max(0, endSeconds - SESSION_FADE_SECONDS)
+    if (!Number.isFinite(endSeconds)) {
+      return {
+        state: startedAt === null ? 'idle' : 'running',
+        elapsedSeconds: elapsed,
+        endSeconds: Infinity,
+        remainingSeconds: Infinity,
+        fadeGain: 1,
+        softPromptDue: startedAt !== null && elapsed >= SOFT_PROMPT_SECONDS,
+        hardStopApplied: false,
+      }
+    }
+
+    const fadeLen = Math.min(SESSION_FADE_SECONDS, Math.max(1, endSeconds * 0.25))
+    const fadeStart = Math.max(0, endSeconds - fadeLen)
     const ended = elapsed >= endSeconds
     const fading = !ended && elapsed >= fadeStart
 
@@ -87,7 +104,7 @@ export function createSessionClock(options?: {
       ? 0
       : elapsed < fadeStart
         ? 1
-        : clamp((endSeconds - elapsed) / SESSION_FADE_SECONDS, 0, 1)
+        : clamp((endSeconds - elapsed) / fadeLen, 0, 1)
 
     return {
       state,
@@ -96,7 +113,7 @@ export function createSessionClock(options?: {
       remainingSeconds: Math.max(0, endSeconds - elapsed),
       fadeGain,
       softPromptDue: startedAt !== null && !ended && elapsed >= SOFT_PROMPT_SECONDS,
-      hardStopApplied: ended && endSeconds === HARD_STOP_SECONDS,
+      hardStopApplied: hardStop && ended && endSeconds === HARD_STOP_SECONDS,
     }
   }
 
@@ -111,7 +128,8 @@ export function createSessionClock(options?: {
     },
     restart(nextDurationSeconds) {
       if (nextDurationSeconds !== undefined) {
-        durationSeconds = clamp(nextDurationSeconds, 1, HARD_STOP_SECONDS)
+        infinite = !Number.isFinite(nextDurationSeconds)
+        durationSeconds = infinite ? Infinity : clamp(nextDurationSeconds, 1, maxSeconds)
       }
       startedAt = now()
       frozenElapsed = null
@@ -120,16 +138,18 @@ export function createSessionClock(options?: {
       if (startedAt === null) {
         return
       }
+      infinite = false
       // Ending now still fades: move the end to fade-length from the present.
       durationSeconds = clamp(
         elapsedSeconds() + SESSION_FADE_SECONDS,
         1,
-        HARD_STOP_SECONDS,
+        maxSeconds,
       )
     },
     setDuration(seconds) {
-      durationSeconds = clamp(seconds, 1, HARD_STOP_SECONDS)
-      if (frozenElapsed !== null) {
+      infinite = !Number.isFinite(seconds)
+      durationSeconds = infinite ? Infinity : clamp(seconds, 1, maxSeconds)
+      if (frozenElapsed !== null && Number.isFinite(durationSeconds)) {
         frozenElapsed = Math.min(frozenElapsed, durationSeconds)
       }
     },

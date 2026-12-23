@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { playLogoChord, type LogoChordPlayback } from '../audio/uiSounds'
 import { useT } from '../i18n/context'
 
 /** How long the splash breathes before settling into the menu (tap skips). */
@@ -26,19 +27,46 @@ interface HomeScreenProps {
  */
 export function HomeScreen({ splash, onSplashDone, gate, onTune, onVibrate, onLab, onForest, topBar }: HomeScreenProps) {
   const [settled, setSettled] = useState(!splash)
+  const chordRef = useRef<LogoChordPlayback | null>(null)
+  const chordPlayedRef = useRef(false)
   const t = useT()
 
   useEffect(() => {
+    if (splash) {
+      const playback = playLogoChord(SPLASH_MS / 1000)
+      chordRef.current = playback
+      void playback.played.then((ok) => {
+        if (ok) chordPlayedRef.current = true
+      })
+    }
+    return () => {
+      chordRef.current?.stop()
+      chordRef.current = null
+    }
+    // Mount-only: play once on splash and clean up on leaving Home.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
     if (settled) return
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setSettled(true)
       onSplashDone()
     }, SPLASH_MS)
-    return () => window.clearTimeout(t)
+    return () => window.clearTimeout(timer)
   }, [settled, onSplashDone])
+
+  function playChordNow() {
+    chordRef.current?.stop()
+    const playback = playLogoChord(SPLASH_MS / 1000)
+    chordRef.current = playback
+    chordPlayedRef.current = true
+  }
 
   function skip() {
     if (settled) return
+    // If browser autoplay blocked the initial chord, trigger it cleanly on this gesture.
+    if (!chordPlayedRef.current) playChordNow()
     setSettled(true)
     onSplashDone()
   }
@@ -53,7 +81,18 @@ export function HomeScreen({ splash, onSplashDone, gate, onTune, onVibrate, onLa
       ) : (
         <main className="home-center">
           <div className="pv-lockup home-lockup">
-            <img className="pv-logo home-mark" src="/logo-mark.svg" alt="" width={456} height={348} />
+            <img
+              className="pv-logo home-mark"
+              src="/logo-mark.svg"
+              alt=""
+              width={456}
+              height={348}
+              onClick={(e) => {
+                if (!settled) return
+                e.stopPropagation()
+                playChordNow()
+              }}
+            />
             <h1 className="pv-wordmark home-wordmark">Plantavibras</h1>
           </div>
           <nav className="home-menu" aria-label={t.home.menu} aria-hidden={!settled}>

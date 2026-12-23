@@ -38,9 +38,13 @@ export type Landscape = (typeof LANDSCAPES)[number]
 export const NOISES = ['silent', 'murmur', 'street', 'loud'] as const
 export type Noise = (typeof NOISES)[number]
 
-/** 1 minute is a short try-out; the safety slew means it only moves partway. */
-export const SESSION_MINUTE_CHOICES = [1, 5, 10, 20, 40] as const
+/**
+ * Selectable trip lengths in minutes:
+ * 10 s (1/6), 1 min, 5 min, 15 min, 30 min, 1 hr, 4 hr, 8 hr, 12 hr, 1 day, infinite (0).
+ */
+export const SESSION_MINUTE_CHOICES = [1 / 6, 1, 5, 15, 30, 60, 240, 480, 720, 1440, 0] as const
 export type SessionMinutes = (typeof SESSION_MINUTE_CHOICES)[number]
+export const isInfiniteMinutes = (minutes: number) => minutes === 0
 
 /** Open loops 0 … 15, one by one; 15 stands for "15 or more". */
 export const OPEN_LOOPS_MAX = 15
@@ -281,7 +285,7 @@ export const SKIP_DEFAULTS: Omit<CheckInAnswers, OptionalAnswer> = {
   openLoops: 3,
   destination: 'calm',
   landscape: 'forest',
-  minutes: 10,
+  minutes: 5,
   noise: 'murmur',
 }
 

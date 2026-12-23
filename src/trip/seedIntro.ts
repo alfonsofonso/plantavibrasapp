@@ -1,13 +1,10 @@
 /**
  * The seed intro (src/wiring/seedIntro.ts): pure timeline and states.
  *
- *   ready ── play (garden) ──▶ seed: silent, the seed falls, lands, sinks,
- *                                 then a still pause
+ *   ready ── play (garden) ──▶ seed: the sound and clock start immediately; the
+ *                                 seed falls, lands, and sinks into the soil
  *     │                          │ (end of the timeline, or a tap: skip)
- *     └── play (other views) ──▶ sound: the session clock and the sound start,
- *                                       the plant sprouts (progress from 0)
- *
- * The intro is not trip time: the clock starts only with the sound.
+ *     └── play (other views) ──▶ sound: the seed intro is over, the plant grows
  */
 
 import { SEED_INTRO as S } from '../wiring/seedIntro'
@@ -38,8 +35,8 @@ export function introNext(state: IntroState, e: IntroEvent): IntroState {
   return state
 }
 
-/** True on the step where the sound (and the clock) must start. */
-export const startsSound = (before: IntroState, after: IntroState) => before.stage !== 'sound' && after.stage === 'sound'
+/** True on the step where the sound (and the clock) must start: immediately on press. */
+export const startsSound = (before: IntroState, after: IntroState) => before.stage === 'ready' && after.stage !== 'ready'
 
 export interface SeedPose {
   phase: 'falling' | 'absorbing' | 'done'

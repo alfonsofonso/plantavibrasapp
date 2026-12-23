@@ -97,6 +97,7 @@ function isTime(value: unknown): value is string {
 
 const optionalInt = (value: unknown, min: number, max: number) => value === undefined || intIn(value, min, max)
 const oneOf = (list: readonly unknown[], value: unknown) => list.includes(value)
+const LEGACY_SESSION_MINUTES = [10, 20, 40] as const
 
 export function isAnswers(a: unknown): a is CheckInAnswers {
   if (!a || typeof a !== 'object') return false
@@ -110,7 +111,7 @@ export function isAnswers(a: unknown): a is CheckInAnswers {
     intIn(r.openLoops, 0, OPEN_LOOPS_MAX) &&
     oneOf(DESTINATION_IDS, r.destination) &&
     oneOf(LANDSCAPES, r.landscape) &&
-    oneOf(SESSION_MINUTE_CHOICES, r.minutes) &&
+    (oneOf(SESSION_MINUTE_CHOICES, r.minutes) || oneOf(LEGACY_SESSION_MINUTES, r.minutes)) &&
     oneOf(NOISES, r.noise) &&
     optionalInt(r.heartbeats10s, 1, 40) &&
     optionalInt(r.breaths30s, 1, 30) &&

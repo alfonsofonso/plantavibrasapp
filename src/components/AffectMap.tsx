@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { AffectPoint } from '../audio/tone'
+import { playAxisSweep } from '../audio/uiSounds'
 import { densityGrid } from '../history/heat'
 import { useT } from '../i18n/context'
 
@@ -28,6 +29,10 @@ interface AffectMapProps {
   pickFrom?: AffectPoint
   /** Density fields drawn under the axes (History): where people started, aimed and landed. */
   heat?: HeatLayer[]
+  /** Hide the outer axis labels (charged, quiet, unpleasant, pleasant, valence, arousal). */
+  hideAxisLabels?: boolean
+  /** Changing this key replays the coordinate axes draw animation. */
+  axesKey?: string | number
   className?: string
 }
 
@@ -123,6 +128,8 @@ export function AffectMap({
   onPickEnd,
   pickFrom,
   heat,
+  hideAxisLabels,
+  axesKey,
   className,
 }: AffectMapProps) {
   const uid = useId().replace(/:/g, '')
@@ -131,6 +138,12 @@ export function AffectMap({
   const reduced = useReducedMotion()
   const svgRef = useRef<SVGSVGElement>(null)
   const dragging = useRef(false)
+
+  // Soft high-register laser/saber glide synced to the axes draw animation.
+  useEffect(() => {
+    if (reduced) return
+    return playAxisSweep()
+  }, [axesKey, reduced])
   const a = start ? toXY(start) : null
   const b = destination ? toXY(destination) : null
   const now = current ? toXY(current) : null
@@ -236,7 +249,7 @@ export function AffectMap({
           <stop offset="100%" className="am-stop am-stop--charge" />
         </linearGradient>
         {(['tense', 'excited', 'fatigued', 'charge'] as const).map((k) => (
-          <marker key={k} id={id(`arrow-${k}`)} viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker key={`${k}-${axesKey ?? ''}`} id={id(`arrow-${k}`)} viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 L 3 5 Z" className={`am-arrow am-arrow--${k}`} />
           </marker>
         ))}
@@ -276,7 +289,7 @@ export function AffectMap({
       <text x={H - 10} y={H - 12} textAnchor="end" className="am-q am-q--calm">{t.quadrant.calm}</text>
 
       {/* The axes: coloured rulers with ticks and arrowheads both ways. */}
-      <g className="am-axes">
+      <g key={axesKey} className="am-axes">
         <line
           x1={L - OVER} y1={C} x2={H + OVER} y2={C}
           stroke={`url(#${id('valence')})`}
@@ -303,20 +316,24 @@ export function AffectMap({
       </g>
 
       {/* Axis titles, outside the field. */}
-      <text x={C} y={L - OVER - 10} textAnchor="middle" className="am-axis-label am-axis-label--charge">
-        ▲ {m.charged}
-      </text>
-      <text x={C} y={H + OVER + 18} textAnchor="middle" className="am-axis-label am-axis-label--fatigued">
-        {m.quiet} ▼
-      </text>
-      <text transform={`translate(${L - OVER - 8} ${C}) rotate(-90)`} textAnchor="middle" className="am-axis-label am-axis-label--tense">
-        {m.unpleasant}
-      </text>
-      <text transform={`translate(${H + OVER + 8} ${C}) rotate(90)`} textAnchor="middle" className="am-axis-label am-axis-label--excited">
-        {m.pleasant}
-      </text>
-      <text x={H + OVER - 2} y={C - 9} textAnchor="end" className="am-axis-name">{m.valence}</text>
-      <text transform={`translate(${C + 9} ${L - OVER + 2}) rotate(90)`} className="am-axis-name">{m.arousal}</text>
+      {!hideAxisLabels && (
+        <>
+          <text x={C} y={L - OVER - 10} textAnchor="middle" className="am-axis-label am-axis-label--charge">
+            ▲ {m.charged}
+          </text>
+          <text x={C} y={H + OVER + 18} textAnchor="middle" className="am-axis-label am-axis-label--fatigued">
+            {m.quiet} ▼
+          </text>
+          <text transform={`translate(${L - OVER - 8} ${C}) rotate(-90)`} textAnchor="middle" className="am-axis-label am-axis-label--tense">
+            {m.unpleasant}
+          </text>
+          <text transform={`translate(${H + OVER + 8} ${C}) rotate(90)`} textAnchor="middle" className="am-axis-label am-axis-label--excited">
+            {m.pleasant}
+          </text>
+          <text x={H + OVER - 2} y={C - 9} textAnchor="end" className="am-axis-name">{m.valence}</text>
+          <text transform={`translate(${C + 9} ${L - OVER + 2}) rotate(90)`} className="am-axis-name">{m.arousal}</text>
+        </>
+      )}
 
       {/* Where the points sit on each axis. */}
       {a && <Projection p={a} kind="start" />}

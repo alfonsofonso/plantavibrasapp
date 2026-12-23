@@ -997,13 +997,11 @@
   opacity: 1;
 }
 
-/* Arrival: a very slow dim, then the end button. */
-.trip-dim.is-ending {
-  transition-duration: 5000ms;
-}
-
+/* Arrival: keep the finished plant fully visible and place the End button near the bottom. */
 .listen-end {
-  animation: listen-end-in 1500ms ease 4500ms both;
+  margin-top: auto;
+  margin-bottom: var(--space-5);
+  animation: listen-end-in 1200ms ease 600ms both;
 }
 
 @keyframes listen-end-in {

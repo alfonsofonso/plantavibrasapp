@@ -1,9 +1,9 @@
 /**
- * Plays a trip between two scapes using the stereo Ombak somatic engine.
- * The rain layer (`rainLayer.ts`) is currently turned off (kept in the codebase
- * for future use). Everything here joins the engine's layer bus, before the
- * master band limits, loudness gain, limiter, user gain and mute, so session
- * fades and mute cover it all.
+ * Plays a trip between two scapes using the stereo Ombak somatic engine
+ * alongside the 4-layer oscillating atmospheric noise layer (sea, wind, rain,
+ * mist). Everything here joins the engine's layer bus, before the master band
+ * limits, loudness gain, limiter, user gain and mute, so session fades and
+ * mute cover it all.
  */
 
 import type { DestinationId } from '../../checkin/scoring'
@@ -18,13 +18,13 @@ export interface ScapePlayer {
   setScapes(a: Scape, b: Scape): void
   /** Breath swell on Ombak only (rain stays steady): gain ≤ 1, ramped. */
   setBreathGain(gain: number, seconds: number): void
+  /** Fade out Ombak at session end while leaving the rain playing until Finalizar. */
+  fadeOutOmbak(fadeSeconds: number): void
   stop(fadeSeconds: number): void
 }
 
 /** Rain ramps follow the 250 ms poll with a little smoothing. */
 const UPDATE_SECONDS = 0.5
-/** Rain layer is disabled for now so only the Ombak engine sounds. */
-const RAIN_ENABLED = false
 
 function densityFromVoices(voices: number): number {
   return Math.min(1, Math.max(0, (voices - 2) / 10))
@@ -70,7 +70,7 @@ export function createScapePlayer(
     seed: options.seed + 29,
     onNote: options.onNote,
   })
-  const rain: RainLayer | null = RAIN_ENABLED ? createRainLayer(ctx, output, a.rain, { seed: options.seed + 13 }) : null
+  const rain: RainLayer = createRainLayer(ctx, output, a.rain, { seed: options.seed + 13 })
 
   function apply(seconds: number) {
     const blended = blendScape(a, b, k)
@@ -83,7 +83,7 @@ export function createScapePlayer(
       lastRoot = nextRoot
       ombak.update({ scale: nextScale, density: nextDensity, rootMidi: nextRoot })
     }
-    rain?.setParams(blended.rain, Math.max(seconds, 2))
+    rain.setParams(blended.rain, Math.max(seconds, 2))
     return blended
   }
 
@@ -104,9 +104,12 @@ export function createScapePlayer(
       breath.gain.setValueAtTime(breath.gain.value, t)
       breath.gain.linearRampToValueAtTime(g, t + Math.max(0.05, seconds))
     },
+    fadeOutOmbak(fadeSeconds) {
+      ombak.stop(fadeSeconds)
+    },
     stop(fadeSeconds) {
       ombak.stop(fadeSeconds)
-      rain?.stop(fadeSeconds)
+      rain.stop(fadeSeconds)
       setTimeout(() => {
         try {
           breath.disconnect()

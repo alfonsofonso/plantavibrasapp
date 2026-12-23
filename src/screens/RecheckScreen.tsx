@@ -51,6 +51,7 @@ export function RecheckScreen({ checkIn, destinationLabel, onAgain, onResult }: 
         reached={revealed ? (picked ?? undefined) : undefined}
         picked={revealed ? undefined : picked}
         onPick={revealed ? undefined : setPicked}
+        hideAxisLabels={!revealed}
       />
 
       {revealed ? (

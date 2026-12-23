@@ -6,6 +6,14 @@
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
+const durationEn = (m: number) => {
+  if (m === 0) return 'Infinite'
+  if (m < 1) return `${Math.round(m * 60)} s`
+  if (m >= 1440) return plural(Math.round(m / 1440), 'day', 'days')
+  if (m >= 60 && m % 60 === 0) return `${m / 60} hr`
+  return `${m} min`
+}
+
 export const en = {
   locale: 'en-GB',
   langName: 'English',
@@ -103,7 +111,7 @@ export const en = {
     skip: 'Skip',
     answerLater: 'Answer later',
     tapAll: 'Tap all that apply.',
-    minutes: (m: number) => `${m} min`,
+    minutes: (m: number) => durationEn(m),
     heartbeats: 'Hand on your chest: count heartbeats for 10 s',
     perMinute: (n: number) => `${n} a minute`,
     caffeine: 'Coffees, teas or mate so far?',
@@ -142,7 +150,7 @@ export const en = {
   },
 
   summary: {
-    title: (minutes: number, dest: string) => `${minutes} minutes to ${dest}`,
+    title: (minutes: number, dest: string) => (minutes === 0 ? `Infinite trip to ${dest}` : `${durationEn(minutes)} to ${dest}`),
     line: (weather: string, knots: string, landscape: string) => `${weather} inside, ${knots} → ${landscape}`,
     now: (state: string) => `Now: ${state}`,
     variables: 'Variables',
@@ -188,7 +196,7 @@ export const en = {
     beat: 'Beat',
     carrier: (hz: number) => `carrier ${hz} Hz`,
     left: (time: string) => `${time} left`,
-    planned: (minutes: number, dest: string) => `${minutes}-minute trip to ${dest}`,
+    planned: (minutes: number, dest: string) => (minutes === 0 ? `Infinite trip to ${dest}` : `${durationEn(minutes)} trip to ${dest}`),
     mute: 'Mute',
     unmute: 'Unmute',
     level: 'Level',
@@ -205,7 +213,7 @@ export const en = {
   },
 
   recheck: {
-    after: (minutes: number, dest: string) => `After ${minutes} min toward ${dest}`,
+    after: (minutes: number, dest: string) => (minutes === 0 ? `After your trip toward ${dest}` : `After ${durationEn(minutes)} toward ${dest}`),
     where: 'Where are you now?',
     legend: 'Ring: where you started. Teal: the goal. Lime: you now.',
     touch: 'Touch the map where you feel you are. Drag to adjust.',

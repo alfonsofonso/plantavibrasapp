@@ -1,5 +1,16 @@
 import type { Strings } from './en'
 
+const durationEs = (m: number) => {
+  if (m === 0) return 'Infinito'
+  if (m < 1) return `${Math.round(m * 60)} s`
+  if (m >= 1440) {
+    const d = Math.round(m / 1440)
+    return `${d} ${d === 1 ? 'día' : 'días'}`
+  }
+  if (m >= 60 && m % 60 === 0) return `${m / 60} h`
+  return `${m} min`
+}
+
 /** Spanish. Informal "tú"; question titles from the v2 questions doc. States as nouns (no gender). */
 export const es: Strings = {
   locale: 'es-ES',
@@ -93,7 +104,7 @@ export const es: Strings = {
     skip: 'Saltar',
     answerLater: 'Responder más tarde',
     tapAll: 'Puedes elegir más de uno.',
-    minutes: (m) => `${m} min`,
+    minutes: (m) => durationEs(m),
     heartbeats: 'Mano en el pecho: cuenta los latidos durante 10 s',
     perMinute: (n) => `${n} por minuto`,
     caffeine: '¿Cafés, tés o mates hasta ahora?',
@@ -130,7 +141,7 @@ export const es: Strings = {
   },
 
   summary: {
-    title: (minutes, dest) => `${minutes} minutos hacia ${dest}`,
+    title: (minutes, dest) => (minutes === 0 ? `Viaje infinito hacia ${dest}` : `${durationEs(minutes)} hacia ${dest}`),
     line: (weather, knots, landscape) => `${weather} por dentro, ${knots} → ${landscape}`,
     now: (state) => `Ahora: ${state}`,
     variables: 'Variables',
@@ -176,7 +187,7 @@ export const es: Strings = {
     beat: 'Pulso',
     carrier: (hz) => `portadora ${hz} Hz`,
     left: (time) => `quedan ${time}`,
-    planned: (minutes, dest) => `Viaje de ${minutes} minutos hacia ${dest}`,
+    planned: (minutes, dest) => (minutes === 0 ? `Viaje infinito hacia ${dest}` : `Viaje de ${durationEs(minutes)} hacia ${dest}`),
     mute: 'Silenciar',
     unmute: 'Activar sonido',
     level: 'Volumen',
@@ -193,7 +204,7 @@ export const es: Strings = {
   },
 
   recheck: {
-    after: (minutes, dest) => `Tras ${minutes} min hacia ${dest}`,
+    after: (minutes, dest) => (minutes === 0 ? `Tras tu viaje hacia ${dest}` : `Tras ${durationEs(minutes)} hacia ${dest}`),
     where: '¿Dónde estás ahora?',
     legend: 'Anillo: de dónde saliste. Turquesa: el objetivo. Lima: tú, ahora.',
     touch: 'Toca el mapa donde sientes que estás. Arrastra para ajustar.',

@@ -62,6 +62,18 @@ interface DroneHandle {
 const LOOKAHEAD_S = 0.45
 const TICK_MS = 150
 
+/**
+ * Calibración de ganancia de la capa antes del bus maestro (`PROGRAMME_GAIN` = −20 dB
+ * y `USER_GAIN_DEFAULT_DB` = −6 dB en `engine.ts`). Compensa el ciclo de trabajo ADSR
+ * de las nubes (`medios`/`agudos`) y el recorte de graves en altavoz de móvil para
+ * aterrizar cerca de −18 dBFS en volumen por defecto (−6 dB) sin saturar el limitador (−1 dBFS).
+ */
+const OMBAK_MASTER_GAIN = 3.5
+const INSTRUMENT_MAKEUP: Record<'headphone' | 'speaker', Record<InstrumentId, number>> = {
+  headphone: { subs: 0.85, bajos: 1.3, medios: 5.5, agudos: 6.5 },
+  speaker: { subs: 0.65, bajos: 1.5, medios: 7.5, agudos: 8.5 },
+}
+
 export function createOmbakLayer(
   ctx: AudioContext,
   output: AudioNode,
@@ -89,7 +101,7 @@ export function createOmbakLayer(
   const master = ctx.createGain()
   const now = ctx.currentTime
   master.gain.setValueAtTime(0, now)
-  master.gain.linearRampToValueAtTime(1, now + 1.2)
+  master.gain.linearRampToValueAtTime(OMBAK_MASTER_GAIN, now + 1.2)
   master.connect(output)
 
   const buses: Record<InstrumentId, GainNode> = {} as Record<InstrumentId, GainNode>
@@ -156,7 +168,8 @@ export function createOmbakLayer(
     panR.pan.setValueAtTime(note.spread, start)
 
     const pairGain = ctx.createGain()
-    const targetGain = note.gain * 0.5
+    const makeup = (opts.speaker ? INSTRUMENT_MAKEUP.speaker : INSTRUMENT_MAKEUP.headphone)[note.instrument]
+    const targetGain = note.gain * 0.5 * makeup
 
     let harmOsc: OscillatorNode | null = null
     let harmGain: GainNode | null = null

@@ -90,7 +90,14 @@ function BreathVignette({ breathNow, playing }: { breathNow: () => BreathState |
 }
 
 function formatMinutes(seconds: number) {
+  if (!Number.isFinite(seconds)) return '∞'
   const s = Math.max(0, Math.round(seconds))
+  if (s >= 3600) {
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const rem = s % 60
+    return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
+  }
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
@@ -110,6 +117,9 @@ export function ListenScreen({
   onGainCommit,
 }: ListenScreenProps) {
   const core = useSoundCore(initialGainDb, plan)
+  // Freeze the trip's visual identity at mount so saving the trip on `ended`
+  // (which increments history.trips.length in App) never recreates the plant.
+  const [lookAtMount] = useState(look)
   const t = useT()
   const { session, listenMode, tone, position } = core
   const mode = listenMode ?? 'binaural'
@@ -140,7 +150,11 @@ export function ListenScreen({
     const seconds = Math.max(1, elapsedRef.current)
     const finished = finishedRef.current
     onSessionEnd?.(last ? visualFromScape(last) : null, {
-      played: finished ? 1 : Math.min(1, seconds / Math.max(60, plan.minutes * 60)),
+      played: finished
+        ? 1
+        : plan.minutes === 0
+          ? Math.min(1, seconds / 1800)
+          : Math.min(1, seconds / Math.max(10, plan.minutes * 60)),
       // A debug finish after a few seconds has too few notes to count: a usual rate.
       notesPerMin: finished && seconds < 30 ? 12 : Math.min(1000, (notesRef.current * 60) / seconds),
     })
@@ -156,8 +170,8 @@ export function ListenScreen({
   // playing but the visuals and the immersive view carry on to 0:00.
   const fadingOut = session.state === 'fading'
   const flowing = core.playing || fadingOut
-  // The seed intro (garden view, first play): silent, the seed falls and the
-  // soil takes it in; then the sound and the clock start (src/trip/seedIntro.ts).
+  // The seed intro (garden view, first play): the sound starts immediately on
+  // Play while the seed falls and the soil takes it in (src/trip/seedIntro.ts).
   const [intro, setIntro] = useState<IntroState>(INTRO_READY)
   const introRef = useRef<IntroState>(INTRO_READY)
   const playRef = useRef(core.play)
@@ -222,8 +236,8 @@ export function ListenScreen({
             progress={position?.progress ?? 0}
             scape={s}
             playing={flowing || ended}
-            seed={look?.seed ?? plan.seed ?? 1}
-            look={look}
+            seed={lookAtMount?.seed ?? plan.seed ?? 1}
+            look={lookAtMount}
             subscribeNotes={core.subscribeNotes}
             onUnavailable={tunnelUnavailable}
           />
@@ -237,8 +251,8 @@ export function ListenScreen({
             from={fromQ}
             to={toQ}
             playing={flowing || ended}
-            seed={look?.seed ?? plan.seed ?? 1}
-            look={look}
+            seed={lookAtMount?.seed ?? plan.seed ?? 1}
+            look={lookAtMount}
             fallbackForm={LANDSCAPE_PRESETS.forest.garden}
             subscribeNotes={core.subscribeNotes}
             onUnavailable={tunnelUnavailable}
@@ -253,17 +267,17 @@ export function ListenScreen({
           from={fromQ}
           to={toQ}
           playing={flowing || ended}
-          seed={look?.seed ?? plan.seed ?? 1}
-          look={look}
+          seed={lookAtMount?.seed ?? plan.seed ?? 1}
+          look={lookAtMount}
           subscribeNotes={core.subscribeNotes}
         />
       )}
       {/* Dreamy edge: the scene blurs and sinks to black at the rim. The logo sits above it. */}
       {listenMode && s && <BreathVignette breathNow={core.breathNow} playing={core.playing} />}
-      {/* While the controls show (before play, at the end, or called back by the logo)
-          the scene dims so they stay readable; it lifts again in immersive mode. */}
+      {/* While the controls show (before play or called back by the logo) the
+          scene dims so they stay readable; at the end the finished plant stays fully visible. */}
       {listenMode && s && (
-        <div className={`trip-dim${immersive ? '' : ' is-on'}${ended ? ' is-ending' : ''}`} aria-hidden="true" />
+        <div className={`trip-dim${immersive || ended ? '' : ' is-on'}`} aria-hidden="true" />
       )}
       <main className={`listen-main listen-fade${immersive ? ' is-faded' : ''}`} inert={immersive}>
         {!listenMode ? null : ended ? (
@@ -285,9 +299,8 @@ export function ListenScreen({
                 } else {
                   setControlsHidden(true)
                   if (introRef.current.stage === 'ready' && session.state === 'idle') {
-                    // Garden: the seed falls first; wake the audio now, inside the gesture (AS-11).
+                    // Start sound immediately inside the Play gesture (AS-11) while the seed intro runs.
                     const garden = visual === 'garden' && Boolean(route)
-                    if (garden) core.prepare()
                     advanceIntro({ type: 'press', now: performance.now(), garden, reduced: reducedMotion() })
                   } else {
                     void core.play()
@@ -296,7 +309,11 @@ export function ListenScreen({
               }}
             />
             <p className="pv-small">
-              {sessionLive ? t.trip.left(formatMinutes(session.remainingSeconds)) : t.trip.planned(plan.minutes, destinationLabel)}
+              {sessionLive
+                ? Number.isFinite(session.remainingSeconds)
+                  ? t.trip.left(formatMinutes(session.remainingSeconds))
+                  : '∞'
+                : t.trip.planned(plan.minutes, destinationLabel)}
             </p>
             <div className="listen-controls">
               <button type="button" className="pv-quiet" aria-pressed={core.muted} onClick={core.toggleMute}>

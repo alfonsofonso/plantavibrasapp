@@ -55,7 +55,8 @@ export function createTripPlan(options: {
   /** Force the gentler curve. */
   gentle?: boolean
 }): TripPlan {
-  const durationSeconds = Math.max(1, options.minutes * 60)
+  // Infinite sessions (minutes === 0) glide gently over 30 min then hold at the destination.
+  const durationSeconds = Math.max(1, (options.minutes === 0 ? 30 : options.minutes) * 60)
   const lowControl = Math.max(0, -clamp(options.control, -1, 1))
   const meet = MEET_FRACTION + LOW_CONTROL_EXTRA_MEET * lowControl + clamp(options.extraMeet ?? 0, 0, 0.2)
   const arrive = clamp(options.arriveFraction ?? ARRIVE_FRACTION, 0.1, 0.4)

@@ -62,7 +62,8 @@ export function makeMockHistory(count = 50, now: Date = new Date(), seed = 50): 
     const tripCount = roll < 0.12 ? 0 : roll < 0.8 ? 1 : roll < 0.95 ? 2 : 3
     const trips: TripRecord[] = []
     for (let k = 0; k < tripCount; k++) {
-      const tripAt = new Date(at + (entry.answers.minutes + 2 + k * 15) * 60_000).toISOString()
+      const mins = entry.answers.minutes || 30
+      const tripAt = new Date(at + (mins + 2 + k * 15) * 60_000).toISOString()
       trips.push(rng() < 0.8 ? { at: tripAt, after: mockAfter(rng, start, destination.point) } : { at: tripAt })
     }
     entries.push({ ...entry, trips })
@@ -85,7 +86,8 @@ export function makeDailyHistory(days: number, now: Date = new Date(), seed = 36
     const answers = { ...mockAnswers(rng), minutes: rng() < 0.5 ? 10 : 20 } as CheckInAnswers
     const entry: HistoryEntry = { id: new Date(at).toISOString(), answers, trips: [] }
     const { start, destination } = resultOf(entry)
-    const tripAt = new Date(at + (answers.minutes + 2) * 60_000).toISOString()
+    const mins = answers.minutes || 30
+    const tripAt = new Date(at + (mins + 2) * 60_000).toISOString()
     entries.push({ ...entry, trips: [{ at: tripAt, after: mockAfter(rng, start, destination.point) }] })
   }
   return entries

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { toneForPoint, type AffectPoint } from '../audio/tone'
 import type { Profile } from '../checkin/profile'
-import { breathRate, nearestDestination, pulseBpm, quadrantOf, SESSION_MINUTE_CHOICES, type CheckInResult, type SessionMinutes } from '../checkin/scoring'
+import { breathRate, pulseBpm, SESSION_MINUTE_CHOICES, type CheckInResult, type SessionMinutes } from '../checkin/scoring'
 import { AffectMap } from '../components/AffectMap'
 import { StateChip } from '../components/StateChip'
 import { useT } from '../i18n/context'
@@ -43,7 +43,8 @@ export function CheckInSummary({ result, onStart, onRedo, onMinutes, profile, ey
   const to = toneForPoint(destination.point)
   const t = useT()
   const dest = t.dest[destination.id]
-  const lengthAt = Math.max(0, SESSION_MINUTE_CHOICES.indexOf(a.minutes))
+  const exactIdx = SESSION_MINUTE_CHOICES.indexOf(a.minutes)
+  const lengthAt = exactIdx >= 0 ? exactIdx : SESSION_MINUTE_CHOICES.indexOf(5)
 
   const picking = Boolean(onRoute)
   const routed = !picking || (pickStart !== null && pickGoal !== null)
@@ -86,28 +87,7 @@ export function CheckInSummary({ result, onStart, onRedo, onMinutes, profile, ey
         {heading}
       </h1>
       {picking ? (
-        <>
-          <p className="pv-small">{hint}</p>
-          <div className="toggle-row summary-pick" role="radiogroup" aria-label={t.summary.pickWhich}>
-            {(['start', 'goal'] as const).map((k) => {
-              const p = k === 'start' ? pickStart : pickGoal
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={editing === k}
-                  className={`pv-quiet summary-pick--${k}${editing === k ? ' is-on' : ''}`}
-                  onClick={() => edit(k)}
-                >
-                  {k === 'start'
-                    ? t.summary.now(p ? t.quadrant[quadrantOf(p)] : '…')
-                    : t.summary.to(p ? t.dest[nearestDestination(p)] : '…')}
-                </button>
-              )
-            })}
-          </div>
-        </>
+        <p className="pv-small">{hint}</p>
       ) : (
         <>
           <p className="pv-small">
@@ -127,6 +107,8 @@ export function CheckInSummary({ result, onStart, onRedo, onMinutes, profile, ey
           onPick={movePoint}
           onPickEnd={placed}
           pickFrom={(editing === 'start' ? pickStart : pickGoal) ?? undefined}
+          hideAxisLabels
+          axesKey={editing}
         />
       ) : (
         <AffectMap start={start} destination={destination.point} destinationLabel={dest} />
@@ -146,7 +128,7 @@ export function CheckInSummary({ result, onStart, onRedo, onMinutes, profile, ey
               <tr><th>destination</th><td colSpan={2}>{dest} ({n(destination.point.valence)}, {n(destination.point.arousal)})</td></tr>
               <tr><th>tone start</th><td colSpan={2}>{from.carrierHz} Hz · {from.beatHz} Hz beat</td></tr>
               <tr><th>tone end</th><td colSpan={2}>{to.carrierHz} Hz · {to.beatHz} Hz beat</td></tr>
-              <tr><th>time</th><td colSpan={2}>{a.minutes} min</td></tr>
+              <tr><th>time</th><td colSpan={2}>{t.tune.minutes(a.minutes)}</td></tr>
               <tr><th>landscape</th><td colSpan={2}>{t.landscape[a.landscape]}</td></tr>
               <tr><th>noise</th><td colSpan={2}>{t.noise[a.noise]}</td></tr>
               {breathRate(a) ? <tr><th>breath</th><td colSpan={2}>{breathRate(a)} a minute</td></tr> : null}
@@ -195,14 +177,18 @@ export function CheckInSummary({ result, onStart, onRedo, onMinutes, profile, ey
 
       {eyesClosed && <p className="pv-small">{t.summary.eyesClosed}</p>}
 
-      <div className="summary-go">
-        <button type="button" className="pv-link" onClick={onRedo}>
-          {t.summary.again}
-        </button>
-        <button type="button" className="pv-primary" disabled={!routed} onClick={onStart}>
-          {t.common.continue}
-        </button>
-      </div>
+      {(!picking || routed) && (
+        <div className="summary-go">
+          {!picking && (
+            <button type="button" className="pv-link" onClick={onRedo}>
+              {t.summary.again}
+            </button>
+          )}
+          <button type="button" className="pv-primary" onClick={onStart}>
+            {t.common.continue}
+          </button>
+        </div>
+      )}
     </main>
   )
 }

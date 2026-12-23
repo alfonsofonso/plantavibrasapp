@@ -1,5 +1,16 @@
 import type { Strings } from './en'
 
+const durationCa = (m: number) => {
+  if (m === 0) return 'Infinit'
+  if (m < 1) return `${Math.round(m * 60)} s`
+  if (m >= 1440) {
+    const d = Math.round(m / 1440)
+    return `${d} ${d === 1 ? 'dia' : 'dies'}`
+  }
+  if (m >= 60 && m % 60 === 0) return `${m / 60} h`
+  return `${m} min`
+}
+
 /** Catalan (default). Informal "tu"; states as nouns to avoid gendered adjectives. */
 export const ca: Strings = {
   locale: 'ca-ES',
@@ -93,7 +104,7 @@ export const ca: Strings = {
     skip: 'Salta',
     answerLater: 'Respondre més tard',
     tapAll: "Pots triar-ne més d'un.",
-    minutes: (m) => `${m} min`,
+    minutes: (m) => durationCa(m),
     heartbeats: 'Mà al pit: compta els batecs durant 10 s',
     perMinute: (n) => `${n} per minut`,
     caffeine: 'Cafès, tes o mates fins ara?',
@@ -130,7 +141,7 @@ export const ca: Strings = {
   },
 
   summary: {
-    title: (minutes, dest) => `${minutes} minuts cap a ${dest}`,
+    title: (minutes, dest) => (minutes === 0 ? `Viatge infinit cap a ${dest}` : `${durationCa(minutes)} cap a ${dest}`),
     line: (weather, knots, landscape) => `${weather} per dins, ${knots} → ${landscape}`,
     now: (state) => `Ara: ${state}`,
     variables: 'Variables',
@@ -176,7 +187,7 @@ export const ca: Strings = {
     beat: 'Batec',
     carrier: (hz) => `portadora ${hz} Hz`,
     left: (time) => `queden ${time}`,
-    planned: (minutes, dest) => `Viatge de ${minutes} minuts cap a ${dest}`,
+    planned: (minutes, dest) => (minutes === 0 ? `Viatge infinit cap a ${dest}` : `Viatge de ${durationCa(minutes)} cap a ${dest}`),
     mute: 'Silencia',
     unmute: 'Activa el so',
     level: 'Volum',
@@ -193,7 +204,7 @@ export const ca: Strings = {
   },
 
   recheck: {
-    after: (minutes, dest) => `Després de ${minutes} min cap a ${dest}`,
+    after: (minutes, dest) => (minutes === 0 ? `Després del viatge cap a ${dest}` : `Després de ${durationCa(minutes)} cap a ${dest}`),
     where: 'On ets ara?',
     legend: "Anell: d'on has sortit. Turquesa: l'objectiu. Llima: tu, ara.",
     touch: 'Toca el mapa on sents que ets. Arrossega per ajustar.',

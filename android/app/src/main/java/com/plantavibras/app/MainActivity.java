@@ -19,6 +19,9 @@ public class MainActivity extends BridgeActivity {
         // Local plugin: headphones as the audio output (skips the left/right check).
         registerPlugin(HeadphoneDetectPlugin.class);
         super.onCreate(savedInstanceState);
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+        }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         hideNavigationBar();
     }
